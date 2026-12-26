@@ -1,0 +1,191 @@
+namespace Fhm.Core;
+
+/// <summary>
+/// Creates players and staff. A new record starts as a copy of someone similar who has no team and no history, because that is the only way to be sure
+/// that everything the game expects is there; then everything personal is replaced.
+/// </summary>
+public static class NewPeople
+{
+    private const int None = 9999;
+
+    public static readonly (int Role, string Name)[] StaffRoles = [(2, "Head Coach"), (5, "Assistant Coach"), (1, "General Manager"), (4, "Scout"), (7, "Trainer")];
+    private static readonly string[] CopiedStaffFields =
+        ["16a", "216", "218", "21a", "21c", "21e", "220", "222", "224", "226", "228", "22a", "22c", "22e", "230", "232", "234", "236", "238", "23a", "23c", "23e", "240", "242", "244", "24e", "250", "252", "254", "256"];
+
+    /// <param name="position">0-5, as in <see cref="PlayerEdit.Positions"/>. Ignored when <paramref name="like"/> is given.</param>
+    /// <param name="like">A player whose position, ratings, potential, size and abilities to copy, or -1.</param>
+    /// <returns>The new player's index. The player is a free agent.</returns>
+    public static int Player(SaveGame save, string first, string last, int nation, int position, DateOnly born, int like = -1)
+    {
+        var model = like >= 0 ? save.Players.Get(like) : null;
+        if (model is not null) position = model.Int("38");
+        var r = save.Players.Get(Template(save.Players, r => r.Int("864") == -1 && r.Int("80") == -1 && r.Int("38") == position && r.Int("874") == -1 && r.Root["list3"].Items.Length == 0,
+            born.Year, nation, "no unattached player without a history was found to start from"));
+
+        r.Set("5c", save.Players.Count);
+        r.Set("90", save.Side.NextPlayerId + save.Players.AddedCount);
+        r.Set("6a8", -1);          // no photo
+        r.SetText("str1", "");     // not a player from the game's own database
+        Identity(save, r, save.Players, first, last, nation, born);
+        r.Set("6a", None); r.Set("6c", None);
+        if (model is not null)
+        {
+            for (int f = 0x2c0; f <= 0x2f9; f++) r.Set(f.ToString("x"), model.Int(f.ToString("x")));
+            foreach (var f in new[] { "2fc", "300", "304", "5fc", "50", "52", "572", "574", "576", "578", "57a" }) r.Set(f, model.Number(f));
+            Group[] to = r.Root["list1"].Items, from = model.Root["list1"].Items;
+            for (int i = 0; i < Math.Min(to.Length, from.Length); i++) r.Set(to[i]["v1"], model.Int(from[i]["v1"]));
+        }
+        int index = save.Players.Add(r);
+        var (ability, potential) = PlayerEdit.Calculate(save, index);
+        r.Set("670", ability); r.Set("678", Math.Max(ability, potential));
+        if (model is not null) { r.Set("8a4", model.Number("8a4")); r.Set("8a6", model.Number("8a6")); }
+        save.Players.RemoveLastAdded();
+        save.Players.Add(r);
+        if (model is not null) new PlayerEdit(save, index).SetAbilities(model.Root["list25"].Items.Select(a => model.Int(a["10"])));
+        return index;
+    }
+
+    /// <returns>The new staff member's index. They have no team.</returns>
+    public static int StaffMember(SaveGame save, string first, string last, int nation, int role, DateOnly born, int like = -1)
+    {
+        var r = save.Staff.Get(Template(save.Staff, r => r.Int("80") == -1 && r.Int("88") == role && !r.Flag("2b8"), born.Year, nation, "no unemployed staff member with this job was found to start from"));
+        r.Set("5c", save.Staff.Count);
+        r.Set("2a4", save.Side.NextStaffId + save.Staff.AddedCount);
+        r.Set("204", -1); r.Set("2b0", -1);   // not a former player, no photo
+        foreach (var f in new[] { "1a8", "1ac", "1b0", "1b4" }) r.Set(f, 0);
+        while (r.Root["list6"].Items.Length > 0) r.Remove(r.Root["list6"], 0);   // career
+        Identity(save, r, save.Staff, first, last, nation, born);
+        r.Set("6a", None);
+        if (like >= 0) { var model = save.Staff.Get(like); foreach (var f in CopiedStaffFields) r.Set(f, model.Number(f)); }
+        return save.Staff.Add(r);
+    }
+
+    private static void Identity(SaveGame save, Record r, DatFile file, string first, string last, int nation, DateOnly born)
+    {
+        if (string.IsNullOrWhiteSpace(first) || string.IsNullOrWhiteSpace(last)) throw new ArgumentException("Enter a first and a last name.");
+        r.Set("18", save.Names.GetOrAdd(first.Trim(), r.Int("18")));
+        r.Set("1c", save.Names.GetOrAdd(last.Trim(), r.Int("1c")));
+        r.Set("20", -1);   // no nickname
+        r.Set("year", born.Year); r.Set("month", born.Month); r.Set("day", born.Day);
+        if (r.Int("68") == nation) return;
+        // Give them the birthplace of a compatriot.
+        for (int i = 0; i < file.SavedCount; i++)
+            if (file.Get(i) is var c && c.Int("68") == nation && c.Int("70") > 0) { r.Set("70", c.Int("70")); r.Set("74", c.Int("74")); break; }
+        r.Set("68", nation);
+    }
+
+    /// <summary>The best record to start from: hardly any history, then the closest age, then the same nation.</summary>
+    private static int Template(DatFile file, Func<Record, bool> suits, int year, int nation, string none)
+    {
+        var found = Enumerable.Range(0, file.SavedCount).AsParallel().Where(i => file.Original(i).Length < 6000).Select(i => (Index: i, Rec: new Record(file.Original(i).ToArray(), file.Schema)))
+            .Where(c => !c.Rec.Flag("4f") && suits(c.Rec)).Select(c => (c.Index, Size: c.Rec.Data.Length, Years: Math.Abs(c.Rec.Int("year") - year), Same: c.Rec.Int("68") == nation)).ToList();
+        if (found.Count == 0) throw new InvalidOperationException("Can't create this person: " + none + ".");
+        int small = found.Min(c => c.Size) + 100;
+        return found.Where(c => c.Size <= small).OrderBy(c => c.Years).ThenBy(c => !c.Same).ThenBy(c => c.Index).First().Index;
+    }
+
+    // ---- staff jobs ----
+
+    private static string[] Desks(int role) => role switch { 2 => ["68"], 1 => ["6c"], 5 => ["548", "54c", "550", "554"], 7 => ["558"], _ => [] };
+
+    /// <summary>Why someone can't be hired, or null.</summary>
+    public static string? CantHire(SaveGame save, int staff, int team)
+    {
+        var r = save.Staff.Get(staff);
+        if (r.Int("80") >= 0) return "This staff member already has a job.";
+        if (r.Flag("4f")) return "This staff member has retired.";
+        if (r.Int("88") is not (1 or 2 or 4 or 5 or 7)) return "The editor can only hire coaches, managers, scouts and trainers.";
+        return r.Int("88") is 1 or 2 && save.Teams.Get(team).Int(Desks(r.Int("88"))[0]) >= 0 ? "The team already has someone in this job. Let them go in the game first." : null;
+    }
+
+    public static void Hire(SaveGame save, int staff, int team, int salary, int years = 2)
+    {
+        if (CantHire(save, staff, team) is { } why) throw new InvalidOperationException(why);
+        var r = save.Staff.Get(staff);
+        r.Set("80", team); r.Set("178", years); r.Set("2bc", salary); r.Set("18e", 0); r.Set("190", 0);
+        save.Staff.Put(staff, r);
+        var t = save.Teams.Get(team);
+        if (Desks(r.Int("88")).FirstOrDefault(d => t.Int(d) < 0) is not { } desk) return;   // teams can have more staff than desks
+        t.Set(desk, staff);
+        save.Teams.Put(team, t);
+    }
+
+    /// <summary>What staff in this job usually earn in a team's league.</summary>
+    public static int UsualSalary(SaveGame save, int role, int team)
+    {
+        int league = save.Roster.LeagueOf(team);
+        var teams = Enumerable.Range(0, save.Teams.Count).Where(t => save.Roster.LeagueOf(t) == league).ToHashSet();
+        var paid = Enumerable.Range(0, save.Staff.Count).Select(i => save.Staff.Get(i)).Where(r => r.Int("88") == role && teams.Contains(r.Int("80")) && r.Int("2bc") > 0).Select(r => r.Int("2bc")).Order().ToList();
+        return paid.Count == 0 ? 1000 : paid[paid.Count / 2];
+    }
+
+    // ---- taking it back ----
+
+    private static readonly string[] AllDesks = ["68", "6c", "548", "54c", "550", "554", "558"], Letters = ["928", "92c", "930"];
+
+    /// <summary>Puts a staff member back as they were on disk, or as they were created, and frees the job they were given in the editor.</summary>
+    public static void RevertStaff(SaveGame save, int staff)
+    {
+        int hired = save.Staff.Get(staff).Int("80");
+        save.Staff.Revert(staff);
+        if (hired < 0 || save.Staff.Get(staff).Int("80") == hired) return;
+        var t = save.Teams.Get(hired);
+        foreach (var d in AllDesks) if (t.Int(d) == staff) t.Set(d, -1);
+        save.Teams.Put(hired, t);
+    }
+
+    /// <summary>Puts a team back as it was on disk, together with who was dressed for its lines and who was hired.</summary>
+    public static void RevertTeam(SaveGame save, int team)
+    {
+        foreach (int s in save.Staff.EditedIndexes.ToList())
+            if (save.Staff.Get(s).Int("80") == team && new Record(save.Staff.Original(s).ToArray(), save.Staff.Schema).Int("80") != team) RevertStaff(save, s);
+        save.Teams.Revert(team);
+        foreach (int p in save.Roster.PlayersOf(team).ToList())
+        {
+            if (!save.Players.IsEdited(p)) continue;
+            var (r, was) = (save.Players.Get(p), new Record(save.Players.Original(p).ToArray(), save.Players.Schema));
+            bool dressed = was.Int("80") == team && was.Flag("870");
+            if (r.Flag("870") == dressed) continue;
+            r.Set("870", dressed ? 1 : 0);
+            save.Players.Put(p, r);
+        }
+    }
+
+    /// <summary>Only the person created last can be removed, since the others are numbered after their place in the file.</summary>
+    public static bool CanRemove(DatFile file, int index) => index >= file.SavedCount && index == file.Count - 1;
+
+    public static void RemoveStaff(SaveGame save) { RevertStaff(save, save.Staff.Count - 1); save.Staff.RemoveLastAdded(); }
+
+    public static void RemovePlayer(SaveGame save)
+    {
+        int player = save.Players.Count - 1;
+        foreach (int i in save.Teams.EditedIndexes.ToList())
+        {
+            var t = save.Teams.Get(i);
+            bool found = false;
+            foreach (var f in Letters) if (t.Int(f) == player) { t.Set(f, -1); found = true; }
+            foreach (var u in Lineup.Main.Concat(Lineup.Special).Select(u => u.List).Distinct())
+                foreach (var place in t.Root[u].Items) if (t.Int(place["10"]) == player) { t.Set(place["10"], -1); found = true; }
+            if (found) save.Teams.Put(i, t);
+        }
+        save.Players.RemoveLastAdded();
+    }
+
+    // ---- staff interest ----
+
+    /// <summary>Staff whose reputation is this high or higher aren't interested in a team in this league.</summary>
+    private static int TooGood(SaveGame save, int team) => save.Roster.LeagueOf(team) is >= 0 and var l ? save.Leagues.Get(l).Number("640") switch
+    { > 0.9 => int.MaxValue, > 0.75 => 75, > 0.6 => 50, > 0.5 => 40, > 0.4 => 35, _ => 20 } : int.MaxValue;
+
+    private static int Reputation(Record r) => (short)r.Int("16a");   // a few are slightly below zero
+    public static bool StaffInterested(SaveGame save, Record r, int team) => Reputation(r) < TooGood(save, team) && !(r.Int("188") > 0 && r.Int("18e") == 0);
+
+    /// <summary>Lowers the reputation to what the team's league can attract, and forgets earlier talks.</summary>
+    public static void MakeStaffInterested(SaveGame save, int staff, int team)
+    {
+        var r = save.Staff.Get(staff);
+        if (Reputation(r) >= TooGood(save, team)) r.Set("16a", TooGood(save, team) - 1);
+        foreach (var f in new[] { "18e", "190", "188", "18c" }) r.Set(f, 0);
+        save.Staff.Put(staff, r);
+    }
+}
