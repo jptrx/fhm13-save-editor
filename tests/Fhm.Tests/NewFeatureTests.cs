@@ -79,16 +79,17 @@ static class NewFeatureTests
         // Create players and staff.
         int players = s.Players.Count, staff = s.Staff.Count, nextPlayer = Next(source, player: true), nextStaff = Next(source, player: false);
         var star = Enumerable.Range(0, players).Where(i => s.Players.Get(i) is var r && !r.Flag("4f")).MaxBy(i => s.Players.Get(i).Number("670"));
+        int starPosition = s.Players.Get(star).Int("38");
         var made = new List<int>();
         for (int pos = 0; pos < 6; pos++) made.Add(NewPeople.Player(s, "Testi", "Pelaaja" + pos, 60, pos, new DateOnly(2006 - pos * 3, 3, 4)));
-        made.Add(NewPeople.Player(s, "Copy", "Star", 60, 0, new DateOnly(2004, 2, 29), star));
+        made.Add(NewPeople.Player(s, "Copy", "Star", 60, starPosition, new DateOnly(2004, 2, 29), star));
         var clone = new PlayerEdit(s, made[^1]);
         check("create: a copy is as good as the original", Math.Abs(clone.Rec.Number("670") - s.Players.Get(star).Number("670")) < 0.02, $"{clone.Rec.Number("670"):0.00}, potential {clone.Rec.Number("678"):0.00}");
         check("create: positions and names are as asked", Enumerable.Range(0, 6).All(k => s.Players.Get(made[k]).Int("38") == k && new PlayerEdit(s, made[k]).LastName == "Pelaaja" + k && PlayerEdit.Birthday(s.Players.Get(made[k])).Year == 2006 - k * 3), string.Join(", ", made.Select(m => $"{s.Players.Get(m).Number("670"):0.0}/{s.Players.Get(m).Number("678"):0.0}")));
         clone.Set("2c4", 12); clone.Revert();
         check("create: undo goes back to the player as created", s.Players.Get(made[^1]).Int("2c4") == s.Players.Get(star).Int("2c4"), "");
         s.Players.RemoveLastAdded();
-        made[^1] = NewPeople.Player(s, "Copy", "Again", 60, 0, new DateOnly(2004, 2, 29), star);
+        made[^1] = NewPeople.Player(s, "Copy", "Again", 60, starPosition, new DateOnly(2004, 2, 29), star);
         s.Roster.Sign(new(s, made[^1]), mine, 2);
         s.Roster.Sign(new(s, made[1]), stars);
         var people = NewPeople.StaffRoles.Select(r => (r.Role, Index: NewPeople.StaffMember(s, "Uusi", "Valmentaja", 60, r.Role, new DateOnly(1975, 5, 5)))).ToList();

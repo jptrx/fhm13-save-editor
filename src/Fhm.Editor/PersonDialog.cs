@@ -15,6 +15,7 @@ public sealed class PersonDialog : Window
     private readonly ComboBox _nation = new(), _role = new();
     private readonly DatePicker _born = new();
     private readonly CheckBox? _copy, _join;
+    private bool _picked;
     private readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Opacity = 0.75 };
 
     public PersonDialog(Lookup x, bool player, Row? selected)
@@ -48,12 +49,17 @@ public sealed class PersonDialog : Window
         {
             _like = selected.Index;
             form.Children.Add(_copy = new CheckBox { Content = new TextBlock { Text = $"Same ratings as {selected.Name}", TextTrimming = TextTrimming.CharacterEllipsis } });
-            // A copied player also plays the same position.
-            if (player) _copy.Click += (_, _) => { _role.IsEnabled = _copy.IsChecked != true; if (_copy.IsChecked == true) _role.SelectedIndex = x.Save.Players.Get(_like).Int("38"); };
+            // The copy plays the same position, unless another one has been picked.
+            if (player) _copy.Click += (_, _) =>
+            {
+                if (_copy.IsChecked != true || _picked || x.Save.Players.Get(_like).Int("38") is not (>= 0 and var position)) return;
+                _role.SelectedIndex = position;
+                _picked = false;
+            };
         }
         if (x.MyTeam >= 0) form.Children.Add(_join = new CheckBox { Content = new TextBlock { Text = $"{(player ? "Sign with" : "Hire for")} {x.Team(x.MyTeam)}", TextTrimming = TextTrimming.CharacterEllipsis }, IsChecked = true });
         form.Children.Add(_note);
-        _role.SelectionChanged += (_, _) => Update();
+        _role.SelectionChanged += (_, _) => { _picked = true; Update(); };
         if (_join is not null) _join.Click += (_, _) => Update();
         var ok = new Button { Content = "Create", IsDefault = true, MinWidth = 90 };
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0) };
@@ -75,9 +81,14 @@ public sealed class PersonDialog : Window
     private void Update()
     {
         if (_join is not null) _join.IsEnabled = !DeskTaken;
-        _note.Text = DeskTaken ? $"{_x.Team(_x.MyTeam)} already has someone in this job, so the new one will be unemployed."
+        if (_player && _copy is not null)
+        {
+            _copy.IsEnabled = !_picked || NewPeople.CanCopy(_x.Save.Players.Get(_like), Role);
+            if (!_copy.IsEnabled) _copy.IsChecked = false;
+        }
+        _note.Text = (_copy is { IsEnabled: false } ? "Goalies and skaters can't have each other's ratings. " : "") + (DeskTaken ? $"{_x.Team(_x.MyTeam)} already has someone in this job, so the new one will be unemployed."
             : _join?.IsChecked == true ? "You can change the ratings, contract and everything else afterwards."
-            : _player ? "The new player will be a free agent. You can change everything else afterwards." : "The new staff member will be unemployed. You can change everything else afterwards.";
+            : _player ? "The new player will be a free agent. You can change everything else afterwards." : "The new staff member will be unemployed. You can change everything else afterwards.");
     }
 
     /// <summary>Creates the person and returns their index.</summary>

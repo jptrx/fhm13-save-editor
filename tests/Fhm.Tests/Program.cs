@@ -134,5 +134,6 @@ Check("edits survive a reload", new PlayerEdit(re, carlson).FirstName == "Johnat
 RosterTests.Run(source, work, Check);
 ReleaseTests.Run(source, work, Check);
 NewFeatureTests.Run(source, work, Check);
+LimitTests.Run(source, work, Check);
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed == 0 ? 0 : 1;

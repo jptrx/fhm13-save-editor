@@ -11,7 +11,7 @@
       <Grid Margin="0,2" MinHeight="34">
         <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
         <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" ToolTip="{Binding Label}" />
-        <Slider Grid.Column="1" Minimum="{Binding Min, Mode=OneTime}" Maximum="{Binding Max, Mode=OneTime}" Value="{Binding Number}" IsMoveToPointEnabled="True"
+        <Slider Grid.Column="1" Minimum="{Binding Min, Mode=OneTime}" Maximum="{Binding Max, Mode=OneWay}" Value="{Binding Number}" IsMoveToPointEnabled="True"
                 VerticalAlignment="Center" Margin="0,0,8,0" Visibility="{Binding Slider, Converter={StaticResource Vis}}" AutomationProperties.Name="{Binding Label}" />
         <TextBox x:Name="Box" Grid.Column="2" Width="62" TextAlignment="Right" VerticalAlignment="Center" KeyDown="OnBoxKeyDown" AutomationProperties.Name="{Binding Label}"
                  Text="{Binding Text, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}"
@@ -114,7 +114,7 @@
       <DockPanel Grid.Column="2" x:Name="EditorPane" Visibility="Hidden">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="True">
           <Button x:Name="RevertButton" DockPanel.Dock="Right" Content="Undo changes" Click="OnRevert" Margin="8,0,0,0" VerticalAlignment="Top" />
-          <Button x:Name="MaxButton" DockPanel.Dock="Right" Content="Max skills" Click="OnMaxSkills" VerticalAlignment="Top" ToolTip="Set every skill that matters for this player's position to 20" />
+          <Button x:Name="MaxButton" DockPanel.Dock="Right" Content="Max skills" Click="OnMaxSkills" VerticalAlignment="Top" ToolTip="Set every skill that matters for this player's position to 40, the most the game allows" />
           <StackPanel>
             <TextBlock x:Name="TitleText" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="SubtitleText" Opacity="0.75" TextTrimming="CharacterEllipsis" />

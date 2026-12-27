@@ -12,13 +12,13 @@ public static class NewPeople
     private static readonly string[] CopiedStaffFields =
         ["16a", "216", "218", "21a", "21c", "21e", "220", "222", "224", "226", "228", "22a", "22c", "22e", "230", "232", "234", "236", "238", "23a", "23c", "23e", "240", "242", "244", "24e", "250", "252", "254", "256"];
 
-    /// <param name="position">0-5, as in <see cref="PlayerEdit.Positions"/>. Ignored when <paramref name="like"/> is given.</param>
-    /// <param name="like">A player whose position, ratings, potential, size and abilities to copy, or -1.</param>
+    /// <param name="position">0-5, as in <see cref="PlayerEdit.Positions"/>.</param>
+    /// <param name="like">A player whose ratings, potential, size and abilities to copy, or -1. A goalie can't be copied to a skater or the other way round.</param>
     /// <returns>The new player's index. The player is a free agent.</returns>
     public static int Player(SaveGame save, string first, string last, int nation, int position, DateOnly born, int like = -1)
     {
         var model = like >= 0 ? save.Players.Get(like) : null;
-        if (model is not null) position = model.Int("38");
+        if (model is not null && !CanCopy(model, position)) throw new ArgumentException("A goalie can't have the ratings of a skater, or a skater those of a goalie.");
         var r = save.Players.Get(Template(save.Players, r => r.Int("864") == -1 && r.Int("80") == -1 && r.Int("38") == position && r.Int("874") == -1 && r.Root["list3"].Items.Length == 0,
             born.Year, nation, "no unattached player without a history was found to start from"));
 
@@ -31,9 +31,10 @@ public static class NewPeople
         if (model is not null)
         {
             for (int f = 0x2c0; f <= 0x2f9; f++) r.Set(f.ToString("x"), model.Int(f.ToString("x")));
-            foreach (var f in new[] { "2fc", "300", "304", "5fc", "50", "52", "572", "574", "576", "578", "57a" }) r.Set(f, model.Number(f));
+            foreach (var f in new[] { "2fc", "300", "304", "50", "52", "572", "574", "576", "578", "57a" }) r.Set(f, model.Number(f));
+            if (model.Int("38") == position) r.Set("5fc", model.Int("5fc"));
             Group[] to = r.Root["list1"].Items, from = model.Root["list1"].Items;
-            for (int i = 0; i < Math.Min(to.Length, from.Length); i++) r.Set(to[i]["v1"], model.Int(from[i]["v1"]));
+            if (model.Int("38") == position) for (int i = 0; i < Math.Min(to.Length, from.Length); i++) r.Set(to[i]["v1"], model.Int(from[i]["v1"]));
         }
         int index = save.Players.Add(r);
         var (ability, potential) = PlayerEdit.Calculate(save, index);
@@ -44,6 +45,8 @@ public static class NewPeople
         if (model is not null) new PlayerEdit(save, index).SetAbilities(model.Root["list25"].Items.Select(a => model.Int(a["10"])));
         return index;
     }
+
+    public static bool CanCopy(Record model, int position) => (model.Int("38") == 0) == (position == 0);
 
     /// <returns>The new staff member's index. They have no team.</returns>
     public static int StaffMember(SaveGame save, string first, string last, int nation, int role, DateOnly born, int like = -1)

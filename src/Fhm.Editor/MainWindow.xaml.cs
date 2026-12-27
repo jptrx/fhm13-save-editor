@@ -270,7 +270,7 @@ public partial class MainWindow : Window
     private void OnMaxSkills(object sender, RoutedEventArgs e)
     {
         if (_player is null || List.SelectedItem is not PlayerRow row) return;
-        foreach (var f in Pages.SkillFields(_player.Rec.Int("38") == 0)) if (_player.Rec.Int(f) < 20) _player.Set(f, 20);
+        foreach (var f in Pages.SkillFields(_player.Rec.Int("38") == 0)) if (_player.Rec.Int(f) < PlayerEdit.MaxAttribute) _player.Set(f, PlayerEdit.MaxAttribute);
         AfterBulkChange(row);
     }
 

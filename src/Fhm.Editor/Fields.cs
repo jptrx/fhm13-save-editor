@@ -19,7 +19,9 @@ public sealed class NumberField(string label, Func<double> get, Action<double> s
     public int Decimals { get; init; }
     public bool Slider { get; init; }
     public double Min => min;
-    public double Max => max;
+    private double _max = max;
+    /// <summary>Some values can already be over the limit, or grow over it with another field. Those are kept, and the slider follows.</summary>
+    public double Max => _max = Math.Max(_max, get());
     public double Number { get => get(); set => Apply(Math.Round(value)); }
 
     public string Text
@@ -27,7 +29,7 @@ public sealed class NumberField(string label, Func<double> get, Action<double> s
         get => _bad ?? get().ToString((Money ? "N" : "F") + Decimals, CultureInfo.CurrentCulture);
         set
         {
-            if (double.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out double v) && v >= min && v <= max && (Decimals > 0 || v == Math.Floor(v))) Apply(v);
+            if (double.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out double v) && v >= min && v <= Max && (Decimals > 0 || v == Math.Floor(v))) Apply(v);
             else { _bad = value; Refresh(); }
         }
     }
@@ -40,7 +42,7 @@ public sealed class NumberField(string label, Func<double> get, Action<double> s
     }
 
     public string Error => "";
-    public string this[string column] => column == nameof(Text) && _bad is not null ? $"Enter a number from {min:N0} to {max:N0}. The old value is kept until then." : "";
+    public string this[string column] => column == nameof(Text) && _bad is not null ? $"Enter a number from {min:N0} to {Max:N0}. The old value is kept until then." : "";
 }
 
 public sealed class ChoiceField(string label, IReadOnlyList<string> options, Func<int> get, Action<int> set) : Field(label)

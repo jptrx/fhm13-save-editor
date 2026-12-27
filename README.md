@@ -27,6 +27,8 @@ To restore a backup, close the league in the game and copy the backed-up files i
 
 Your own team is marked with a star and comes first on the Teams tab.
 
+Ratings go from 0 to 40, as in the game's commissioner mode. Position ratings, the pass/shoot tendency and staff ratings stop at 20. **Max skills** sets every skill that matters for the player's position to 40.
+
 ## Moving, signing and releasing
 
 Open a player's **Team and contract** page, pick a league and a team, and press the button. The league filter above the player list has a **Free agents** entry.
@@ -35,7 +37,10 @@ Open a player's **Team and contract** page, pick a league and a team, and press 
 - A signing is for one year at the league's lowest usual salary. Change the terms on the same page afterwards.
 - The player's number stays the same if it's free on the new team, otherwise it changes to the first free one.
 - **Release with buyout** makes the club pay for the rest of the contract by the league's buyout rule. **Release for free** costs nothing.
-- **Make interested in (your team)** removes what the save records against your team: not wanting to move, no-trade lists, earlier refusals. The player can still say no to a bad offer. For staff, it lowers their reputation to a level your league can attract.
+- **Make interested in (your team)** clears the game's own reasons for turning your team down: being too good for your league, not wanting to leave the current team or go overseas, no-trade lists, and earlier refusals. The page says which one applies.
+  - For players who are too good for the league, it lowers the hidden scores the game compares with the league's level. Their skills stay the same. The game works these scores out again as the player develops, so make your offer soon after loading the league.
+  - The player can still say no to a bad offer, and under-20s from North America may stay out of reach for weaker leagues in Europe.
+  - For staff, it lowers their reputation to a level your league can attract.
 - The old team's lines, captaincies and social groups are tidied up when you save.
 
 ## League rules

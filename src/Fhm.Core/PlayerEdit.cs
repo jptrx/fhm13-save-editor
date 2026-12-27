@@ -4,10 +4,14 @@ namespace Fhm.Core;
 public sealed class PlayerEdit
 {
     public static readonly string[] Positions = ["G", "LD", "RD", "LW", "C", "RW"];
+    /// <summary>The highest value the game's commissioner mode takes for an attribute. Position ratings and the pass/shoot tendency stop at 20.</summary>
+    public const int MaxAttribute = 40;
     private readonly SaveGame _save;
     private readonly RatingInput _originalInput;
     private readonly double _storedAbility, _storedPotential, _storedRole, _storedFutureRole;
+    private readonly int _storedPlayingRole;
     private readonly Dictionary<string, int> _chosenPotential;   // what was set by hand, before the floor below is applied
+    private double _abilityCap = double.MaxValue, _roleCap = double.MaxValue;   // see Underrate
     public int Index { get; }
     public Record Rec { get; private set; }
 
@@ -18,9 +22,26 @@ public sealed class PlayerEdit
         // Derived values are always worked out from the player as it was in the save, so repeated edits don't drift.
         var o = new Record(save.Players.Original(index).ToArray(), save.Players.Schema);
         _originalInput = Input(o);
+        _storedPlayingRole = o.Int("5fc");
         _chosenPotential = new[] { "300", "2fc", "304" }.ToDictionary(f => f, f => Rec.Int(f));
         (_storedAbility, _storedPotential, _storedRole, _storedFutureRole) = (o.Number("670"), o.Number("678"), o.Number("8a4"), o.Number("8a6"));
+        if (!save.Players.IsEdited(index)) return;
+        var d = Derive(Input(Rec));
+        if (Rec.Number("670") < d.Ability) _abilityCap = Rec.Number("670");
+        if (Rec.Int("8a4") < d.Role) _roleCap = Rec.Int("8a4");
     }
+
+    /// <summary>
+    /// Stores a lower ability or role score than the ratings give. The game compares these with a league's level, and works them out again the next time the
+    /// player develops. Changing a rating here does the same.
+    /// </summary>
+    internal void Underrate(double ability, double role)
+    {
+        (_abilityCap, _roleCap) = (Math.Min(_abilityCap, ability), Math.Min(_roleCap, role));
+        Commit();
+    }
+    private void Rerate() => (_abilityCap, _roleCap) = (double.MaxValue, double.MaxValue);
+    private static bool IsRating(string field) => field.Length == 3 && int.TryParse(field, System.Globalization.NumberStyles.HexNumber, null, out int f) && f is >= 0x2c0 and <= 0x2e8 or 0x2fc or 0x300 or 0x304;
 
     public string FirstName => _save.Names[Rec.Int("18")];
     public string LastName => _save.Names[Rec.Int("1c")];
@@ -48,11 +69,12 @@ public sealed class PlayerEdit
 
     public Group[] PositionRatings => Rec.Root["list1"].Items;
     public int PositionRating(int p) => p * 2 < PositionRatings.Length ? Rec.Int(PositionRatings[p * 2]["v1"]) : 0;
-    public void SetPositionRating(int p, int value) { Rec.Set(PositionRatings[p * 2]["v1"], value); Commit(); }
+    public void SetPositionRating(int p, int value) { Rec.Set(PositionRatings[p * 2]["v1"], value); Rerate(); Commit(); }
 
     public void Set(string field, double value)
     {
         Rec.Set(field, value);
+        if (IsRating(field)) Rerate();
         if (_chosenPotential.ContainsKey(field)) _chosenPotential[field] = (int)value;
         Commit();
     }
@@ -124,6 +146,9 @@ public sealed class PlayerEdit
         int best = 0, primary = -1;
         for (int i = 0; i < Positions.Length; i++) if (PositionRating(i) > best) (best, primary) = (PositionRating(i), i);
         Rec.Set("38", primary);
+        // Goalies and skaters have different roles. A player who changes from one to the other gets the most common one, or the old one when changed back.
+        if (primary >= 0 && IsGoalieRole(Rec.Int("5fc")) != (primary == 0))
+            Rec.Set("5fc", IsGoalieRole(_storedPlayingRole) == (primary == 0) ? _storedPlayingRole : UsualRoles[primary]);
 
         var now = Input(Rec);
         // Like the in-game editor: potential can't be lower than what the player already is.
@@ -133,23 +158,35 @@ public sealed class PlayerEdit
         Rec.Set("304", Math.Max(_chosenPotential["304"], changed ? Ratings.Goaltending(now) : 0));
         now = Input(Rec);
         // Apply the change the formula predicts to the stored value; untouched players keep their exact numbers.
+        var d = Derive(now);
+        Rec.Set("670", Math.Min(d.Ability, _abilityCap));
+        Rec.Set("678", d.Potential);
+        Rec.Set("8a4", Math.Min(d.Role, _roleCap));
+        Rec.Set("8a6", d.FutureRole);
+        _save.Players.Put(Index, Rec);
+    }
+
+    private (double Ability, double Potential, double Role, double FutureRole) Derive(RatingInput now)
+    {
         double ability = Math.Max(0, _storedAbility + Ratings.Ability(now) - Ratings.Ability(_originalInput));
         double potential = Math.Max(ability, _storedPotential + Ratings.Potential(now) - Ratings.Potential(_originalInput));
         bool same = Ratings.Ability(now) == Ratings.Ability(_originalInput) && Ratings.Potential(now) == Ratings.Potential(_originalInput);
-        Rec.Set("670", same ? _storedAbility : ability);
-        Rec.Set("678", same ? _storedPotential : potential);
         var (c0, f0) = Ratings.RoleScores(_originalInput);
         var (c1, f1) = Ratings.RoleScores(now);
-        Rec.Set("8a4", c0 > 0 && c1 != c0 ? Math.Clamp((int)(_storedRole * c1 / c0), 0, 65535) : _storedRole);
-        Rec.Set("8a6", f0 > 0 && f1 != f0 ? Math.Clamp((int)(_storedFutureRole * f1 / f0), 0, 65535) : _storedFutureRole);
-        _save.Players.Put(Index, Rec);
+        return (same ? _storedAbility : ability, same ? _storedPotential : potential,
+            c0 > 0 && c1 != c0 ? Math.Clamp((int)(_storedRole * c1 / c0), 0, 65535) : _storedRole,
+            f0 > 0 && f1 != f0 ? Math.Clamp((int)(_storedFutureRole * f1 / f0), 0, 65535) : _storedFutureRole);
     }
+
+    private static readonly int[] UsualRoles = [15, 5, 5, 40, 24, 40];   // by position
+    internal static bool IsGoalieRole(int role) => role is >= 10 and <= 15;
 
     public void Revert()
     {
         _save.Players.Revert(Index);
         Rec = _save.Players.Get(Index);
         foreach (var f in _chosenPotential.Keys) _chosenPotential[f] = Rec.Int(f);
+        Rerate();
     }
 
     public static (double Ability, double Potential) Calculate(SaveGame save, int index)

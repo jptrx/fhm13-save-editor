@@ -10,7 +10,8 @@ public static class Pages
         Defence = [("2c7", "Checking"), ("2c8", "Faceoffs"), ("2c9", "Hitting"), ("2ca", "Positioning"), ("2cb", "Shot Blocking"), ("2cc", "Stickchecking"), ("2cd", "Defensive Read")],
         Goalie = [("2ce", "Positioning"), ("2cf", "Passing"), ("2d0", "Poke Check"), ("2d1", "Blocker"), ("2d2", "Glove"), ("2d3", "Rebound Control"), ("2d4", "Recovery"), ("2d5", "Puckhandling"), ("2d6", "Low Shots"), ("2d7", "Skating"), ("2d8", "Reflexes")],
         Physical = [("2d9", "Acceleration"), ("2da", "Agility"), ("2db", "Balance"), ("2dc", "Speed"), ("2dd", "Stamina"), ("2de", "Strength"), ("2df", "Fighting")],
-        Mental = [("2e0", "Aggression"), ("2e5", "Bravery"), ("2e1", "Determination"), ("2e2", "Teamplayer"), ("2e3", "Leadership"), ("2e4", "Professionalism"), ("2e6", "Temperament")],
+        Mental = [("2e0", "Aggression"), ("2e1", "Determination"), ("2e2", "Teamplayer"), ("2e3", "Leadership"), ("2e4", "Professionalism")],
+        SkaterMental = [("2e5", "Bravery"), ("2e6", "Temperament")],
         GoalieMental = [("2e8", "Mental Toughness"), ("2e7", "Goalie Stamina")],
         Hidden = [("2f9", "Development Rate"), ("2ef", "Aging"), ("2e9", "Big Games"), ("2ea", "Consistency"), ("2ec", "Adaptability"), ("2ee", "Ambition"), ("2eb", "Greed"), ("2ed", "Loyalty"),
                   ("2f0", "Sportsmanship"), ("2f1", "Pass/Shoot Tendency"), ("2f2", "Coachability"), ("2f3", "Likability"), ("2f4", "Intelligence"), ("2f5", "Controversy"), ("2f6", "Handles Failure"), ("2f7", "Handles Success"), ("2f8", "Handles Critics")],
@@ -21,11 +22,11 @@ public static class Pages
 
     /// <summary>Skills that count for a player's position, for the "max skills" shortcut.</summary>
     public static IEnumerable<string> SkillFields(bool goalie) =>
-        (goalie ? [.. Goalie, .. Mental, .. GoalieMental] : (IEnumerable<(string, string)>)[.. Offence, .. Defence, .. Physical, .. Mental]).Select(f => f.Item1);
+        (goalie ? [.. Goalie, .. Mental, .. GoalieMental] : (IEnumerable<(string, string)>)[.. Offence, .. Defence, .. Physical, .. Mental, .. SkaterMental]).Select(f => f.Item1);
 
-    // Normal ratings stop at 20; a few players in the game's own data go slightly over, so never clip an existing value.
+    // Most player attributes go to 40, everything else to 20.
     private static Field Rating(string label, Func<double> get, Action<double> set, double max = 20) =>
-        new NumberField(label, get, set, 0, Math.Max(max, get())) { Slider = true };
+        new NumberField(label, get, set, 0, max) { Slider = true };
 
     private static FieldGroup Group(string title, (string F, string Label)[] fields, Func<string, double> get, Action<string, double> set, double max = 20) =>
         new(title, [.. fields.Select(f => Rating(f.Label, () => get(f.F), v => set(f.F, v), max))]);
@@ -33,7 +34,7 @@ public static class Pages
     public static List<FieldPage> Player(Lookup x, PlayerEdit p)
     {
         double Get(string f) => p.Rec.Number(f);
-        FieldGroup G(string t, (string, string)[] f, double max = 20) => Group(t, f, Get, p.Set, max);
+        FieldGroup G(string t, (string F, string)[] fields) => new(t, [.. fields.Select(f => Group(t, [f], Get, p.Set, f.F == "2f1" ? 20 : PlayerEdit.MaxAttribute).Fields[0])]);
         bool goalie = p.Rec.Int("38") == 0;
         var nations = Enumerable.Range(0, x.Save.Nations.Length).OrderBy(i => x.Save.Nations[i], StringComparer.CurrentCulture).ToList();
         List<string> nationNames = [.. nations.Select(i => x.Save.Nations[i])], optional = ["(none)", .. nationNames];
@@ -45,8 +46,8 @@ public static class Pages
             Rating("Defensive", () => Get("2fc"), v => p.Set("2fc", v), 1000),
             Rating("Goaltending", () => Get("304"), v => p.Set("304", v), 1000));
         var skills = new FieldPage("Ratings", goalie
-            ? [potential, G("Goaltending", Goalie), G("Mental", [.. GoalieMental, .. Mental]), G("Physical", Physical), G("Offence", Offence), G("Defence", Defence)]
-            : [potential, G("Offence", Offence), G("Defence", Defence), G("Physical", Physical), G("Mental", Mental), G("Goaltending", [.. Goalie, .. GoalieMental])]);
+            ? [potential, G("Goaltending", Goalie), G("Mental", [.. GoalieMental, .. Mental, .. SkaterMental]), G("Physical", Physical), G("Offence", Offence), G("Defence", Defence)]
+            : [potential, G("Offence", Offence), G("Defence", Defence), G("Physical", Physical), G("Mental", [.. Mental, .. SkaterMental]), G("Goaltending", [.. Goalie, .. GoalieMental])]);
 
         var positions = new FieldGroup("Positions", [.. new[] { "Goalie", "Left Defence", "Right Defence", "Left Wing", "Centre", "Right Wing" }
             .Select((n, i) => Rating(n, () => p.PositionRating(i), v => p.SetPositionRating(i, (int)v)))]);
@@ -133,7 +134,8 @@ public static class Pages
         if (mine < 0 || p.Rec.Int("864") == mine || p.Rec.Flag("4f")) return null;
         bool Open() => x.Save.Roster.IsInterested(p, mine);
         return new FieldGroup("Interest in your team",
-            new InfoField("", () => Open() ? $"Nothing in this player's record speaks against {x.Team(mine)}." : $"Something may make this player turn {x.Team(mine)} down, such as not wanting to move, a no-trade list or an earlier refusal."),
+            new InfoField("", () => x.Save.Roster.WhyNotInterested(p, mine) is { } why
+                ? $"May turn {x.Team(mine)} down: {why}." : $"Would talk to {x.Team(mine)}. Make your offer soon after loading the league: the game may think again when the player's skills develop."),
             new ActionField($"Make interested in {x.Team(mine)}", () => x.Save.Roster.MakeInterested(p, mine), () => !Open()));
     }
 

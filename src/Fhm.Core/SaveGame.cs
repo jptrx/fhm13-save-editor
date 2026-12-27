@@ -17,6 +17,7 @@ public sealed class SaveGame
     public DatFile Trades { get; }
     public NamesFile Names { get; }
     public string[] Nations { get; }
+    internal int[] Continents { get; }   // by nation
     /// <summary>Internal role names ("Enf Centre (1980)") and their display names.</summary>
     public (string Code, string Display)[] Roles { get; }
     public IReadOnlyDictionary<int, string> Injuries { get; }
@@ -56,6 +57,7 @@ public sealed class SaveGame
         Names = new NamesFile(Stamp("names.dat"));
         var nations = Open("nations");
         Nations = [.. Enumerable.Range(0, nations.Count).Select(i => nations.Get(i).Text("str1") ?? "")];
+        Continents = [.. Enumerable.Range(0, nations.Count).Select(i => nations.Get(i).Int("9c"))];
         var roles = Open("template");
         Roles = [.. Enumerable.Range(0, roles.Count).Select(i => roles.Get(i)).Select(r => (r.Text("str1") ?? "", r.Text("str2") ?? ""))];
         Today = ReadDate(File.ReadAllBytes(Stamp("world.dat")));
