@@ -69,6 +69,16 @@ static class LimitTests
         }
         check("interest: only teenagers from another continent still say no", why.Keys.Where(k => k.StartsWith("after")).All(k => k.Contains("overseas")) && young == left, string.Join("; ", why.Select(w => $"{w.Key}: {w.Value}")));
 
+        // Staff money.
+        var (salaries, money) = NewPeople.StaffMoney(s, mine);
+        var team = s.Teams.Get(mine);
+        check("staff money: budget less salaries and severance", salaries > 0 && money == team.Number("880") - team.Number("884") - salaries, $"{money:N0}");
+        team.Set("884", team.Number("880")); s.Teams.Put(mine, team);
+        check("staff money: severance as high as the budget leaves nothing", NewPeople.StaffMoney(s, mine).Left == -salaries, "");
+        s.Teams.Revert(mine);
+        var normal = Enumerable.Range(0, s.Teams.Count).Where(t => s.Roster.LeagueOf(t) == 0).ToList();
+        check("staff money: the NHL teams can afford their staff", normal.All(t => NewPeople.StaffMoney(s, t).Left >= 0), $"{normal.Count(t => NewPeople.StaffMoney(s, t).Left < 0)} of {normal.Count} can't");
+
         string root = Path.Combine(work, "limits"); if (Directory.Exists(root)) Directory.Delete(root, true); Directory.CreateDirectory(root);
         var n = new SaveGame(s.SaveAsNewLeague("Limits", root));
         check("interest: holds in the saved league", n.Roster.IsInterested(new(n, star), mine) && n.Players.Get(star).Int("8a4") == ceiling, "");

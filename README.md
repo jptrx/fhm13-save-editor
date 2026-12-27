@@ -53,6 +53,8 @@ The editor shows roster size, contracts, salary cap and floor, and foreign playe
 
 To give yourself more points for a new season, play until the new season's points show in the game, save before you allocate them, change the number here, and load the league again. If you change it earlier, the game works it out again and your number is lost.
 
+The money left for hiring staff is the staff budget less staff salaries and **Severance paid**, which is what fired staff have cost this season. Raising the severance leaves you with less.
+
 The same page has the salary, transfer and staff budgets, this season's transfer money, buyouts, and the levels chosen for the budgets, marketing, arena, scouting, morale and promotions. There is no separate free-agent budget in the save: the game takes the salary budget, adds this season's transfers, and subtracts the salaries.
 
 ## Lines and tactics

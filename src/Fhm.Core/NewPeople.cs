@@ -122,6 +122,14 @@ public static class NewPeople
         return paid.Count == 0 ? 1000 : paid[paid.Count / 2];
     }
 
+    /// <summary>What a team pays its staff, and what the game lets it offer someone new: the budget less those salaries and this season's severance pay.</summary>
+    public static (double Salaries, double Left) StaffMoney(SaveGame save, int team)
+    {
+        var t = save.Teams.Get(team);
+        double salaries = Enumerable.Range(0, save.Staff.Count).Select(i => save.Staff.Get(i)).Where(r => r.Int("80") == team && !r.Flag("4f")).Sum(r => r.Number("2bc"));
+        return (salaries, t.Number("880") - t.Number("884") - salaries);
+    }
+
     // ---- taking it back ----
 
     private static readonly string[] AllDesks = ["68", "6c", "548", "54c", "550", "554", "558"], Letters = ["928", "92c", "930"];

@@ -202,12 +202,14 @@ public static class Pages
         {
             var booked = save.Roster.Unbooked(index);
             double payroll = TeamStatus.Of(save, index)?.Payroll ?? 0;
+            double salaries = NewPeople.StaffMoney(save, index).Salaries;
+            double StaffLeft() => r.Number("880") - r.Number("884") - salaries;
             var seasons = r.Root["list27"].Items;
             var buyouts = Enumerable.Range(0, Math.Min(6, seasons.Length)).Select(i => (Field)new NumberField(i == 0 ? "This season" : i == 1 ? "Next season" : $"In {i} seasons",
                 () => r.Number(seasons[i]["10"]), v => { r.Set(seasons[i]["10"], v); save.Teams.Put(index, r); }, 0, top) { Money = true });
             var money = new List<Field>
             {
-                Money("Salary budget", "874"), Money("Transfer budget", "688", -top), Money("Staff budget", "880"), Money("Other staff costs", "884"),
+                Money("Salary budget", "874"), Money("Transfer budget", "688", -top),
                 new InfoField("", () => $"Salaries this season: {payroll:N0}. The game works out what's left for free agents and extensions from the salary budget, this season's transfers and the salaries, so raise the salary budget to get more."),
             };
             if (booked != (0, 0, 0)) money.Add(new InfoField("", () => $"Added when you save: fees received {booked.Income:N0}, fees paid {booked.Expense:N0}, buyouts {booked.Buyouts:N0} a season."));
@@ -217,6 +219,9 @@ public static class Pages
                     new NumberField("Starting points", () => r.Number("680"), v => Set("680", v), Math.Min(0, r.Number("680")), 100_000) { Money = true, Decimals = 2 },
                     new InfoField("", () => "What the finance screen calls Starting Points. You spend them there on the 1 July annual budget (arena, player development, marketing and so on) and on the monthly expenses. The game works them out again when a new season's budget starts, so set them after that and before you allocate them.")),
                 new FieldGroup("Budgets (USD)", [.. money]),
+                new FieldGroup("Staff (USD)", Money("Staff budget", "880"), Money("Severance paid", "884"),
+                    new InfoField("", () => $"Left for hiring: {StaffLeft():N0}. This is the budget less staff salaries ({salaries:N0}) and severance."),
+                    new InfoField("", () => StaffLeft() <= 0 ? "The team can't afford to hire anyone. Raise the budget or lower the severance." : "Severance is what fired staff have cost this season, so a higher number leaves less for hiring. The game sets it to 0 each season.")),
                 new FieldGroup("Transfers this season (USD)", Money("Income", "878"), Money("Spending", "87c")),
                 new FieldGroup("Annual budget (1 July)",
                     Choice("Wage budget", "6a4", 0, level), Choice("Transfer budget", "6a5", 0, level),
