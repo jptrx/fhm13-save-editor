@@ -27,6 +27,10 @@ public sealed class Lookup
     /// <summary>The team "make interested" and "new player" work for.</summary>
     public int MyTeam => Save.ManagedTeams is [var t, ..] ? t : -1;
     public string PlayerName(int i) { var r = Save.Players.Get(i); return $"{Save.Names[r.Int("18")]} {Save.Names[r.Int("1c")]}".Trim(); }
+    public string StaffName(int i) { var r = Save.Staff.Get(i); return $"{Save.Names[r.Int("18")]} {Save.Names[r.Int("1c")]}".Trim(); }
+    public string LeagueShort(int i) => i >= 0 && Save.Leagues.Get(i).Text("str2") is { Length: > 0 } s ? s : League(i);
+    /// <summary>The league whose rights were last looked at.</summary>
+    public int PickedRights { get; set; } = -1;
     /// <summary>The last choice in the team picker, kept while going from player to player.</summary>
     public int PickedLeague { get; set; } = -1;
     public int PickedTeam { get; set; } = -1;
@@ -112,7 +116,7 @@ public sealed class TeamRow : Row
     {
         var r = _x.Save.Teams.Get(Index);
         _x.UpdateTeam(Index);
-        (Name, Abbreviation, League, Budget, Edited) = (_x.Team(Index), r.Text("str5") ?? "", _x.League(r.Int("824")), r.Int("874"), _x.Save.Teams.IsEdited(Index));
+        (Name, Abbreviation, League, Budget, Edited) = (_x.Team(Index), r.Text("str5") ?? "", _x.League(r.Int("824")), r.Int("874"), _x.Save.Teams.IsEdited(Index) || (r.Int("888") is >= 0 and var arena && arena < _x.Save.Arenas.Count && _x.Save.Arenas.IsEdited(arena)));
         Mine = _x.Save.ManagedTeams.Contains(Index);
     }
 }

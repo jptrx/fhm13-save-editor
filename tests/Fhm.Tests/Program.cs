@@ -137,5 +137,6 @@ NewFeatureTests.Run(source, work, Check);
 LimitTests.Run(source, work, Check);
 FamilyTests.Run(source, work, Check);
 StaffTests.Run(source, work, Check);
+DetailTests.Run(source, work, Check);
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed == 0 ? 0 : 1;

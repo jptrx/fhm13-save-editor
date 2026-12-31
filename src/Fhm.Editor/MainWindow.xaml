@@ -58,6 +58,17 @@
         </Button>
       </Grid>
     </DataTemplate>
+    <DataTemplate DataType="{x:Type l:ColorField}">
+      <Grid Margin="0,2" MinHeight="34"><Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition /></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" />
+        <Button Grid.Column="1" Command="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding Spoken, Mode=OneWay}">
+          <StackPanel Orientation="Horizontal">
+            <Border Width="36" Height="16" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" Background="{Binding Swatch, Mode=OneWay}" />
+            <TextBlock Text="{Binding Value, Mode=OneWay}" Margin="10,0,0,0" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </DataTemplate>
     <DataTemplate DataType="{x:Type l:ActionField}">
       <Button Content="{Binding Label}" Command="{Binding}" HorizontalAlignment="Stretch" Margin="0,6,0,2" />
     </DataTemplate>

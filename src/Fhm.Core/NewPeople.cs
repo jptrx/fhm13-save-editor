@@ -64,10 +64,11 @@ public static class NewPeople
         r.Set("5c", save.Staff.Count);
         r.Set("2a4", save.Side.NextStaffId + save.Staff.AddedCount);
         r.Set("204", -1); r.Set("2b0", -1);   // not a former player, no photo
-        foreach (var f in new[] { "1a8", "1ac", "1b0", "1b4" }) r.Set(f, 0);
+        r.Set("1a8", -1); r.Set("1ac", -1); r.Set("1b4", 0);   // no country or region to scout
         while (r.Root["list6"].Items.Length > 0) r.Remove(r.Root["list6"], 0);   // career
         Identity(save, r, save.Staff, first, last, nation, born);
         r.Set("6a", None);
+        r.Set("1b0", r.Int("70") is >= 0 and var city && city < save.Places.Cities.Count ? save.Places.Cities[city].StateNumber : -1);   // based at home
         if (like >= 0) { var model = save.Staff.Get(like); foreach (var f in CopiedStaffFields) r.Set(f, model.Number(f)); }
         return save.Staff.Add(r);
     }
@@ -99,28 +100,19 @@ public static class NewPeople
 
     // ---- staff jobs ----
 
-    private static string[] Desks(int role) => role switch { 2 => ["68"], 1 => ["6c"], 5 => ["548", "54c", "550", "554"], 7 => ["558"], _ => [] };
-
     /// <summary>Why someone can't be hired, or null.</summary>
     public static string? CantHire(SaveGame save, int staff, int team)
     {
         var r = save.Staff.Get(staff);
         if (r.Int("80") >= 0) return "This staff member already has a job.";
-        if (r.Flag("4f")) return "This staff member has retired.";
-        if (r.Int("88") is not (1 or 2 or 4 or 5 or 7)) return "The editor can only hire coaches, managers, scouts and trainers.";
-        return r.Int("88") is 1 or 2 && save.Teams.Get(team).Int(Desks(r.Int("88"))[0]) >= 0 ? "The team already has someone in this job. Let them go in the game first." : null;
+        if (StaffJobs.CantAssign(save, staff, r.Int("88"), team) is { } why) return why;
+        return StaffJobs.Holders(save, staff, r.Int("88"), team).Length > 0 ? "The team already has someone in this job." : null;
     }
 
     public static void Hire(SaveGame save, int staff, int team, int salary, int years = 2)
     {
         if (CantHire(save, staff, team) is { } why) throw new InvalidOperationException(why);
-        var r = save.Staff.Get(staff);
-        r.Set("80", team); r.Set("178", years); r.Set("2bc", salary); r.Set("18e", 0); r.Set("190", 0);
-        save.Staff.Put(staff, r);
-        var t = save.Teams.Get(team);
-        if (Desks(r.Int("88")).FirstOrDefault(d => t.Int(d) < 0) is not { } desk) return;   // teams can have more staff than desks
-        t.Set(desk, staff);
-        save.Teams.Put(team, t);
+        StaffJobs.Assign(save, staff, save.Staff.Get(staff).Int("88"), team, salary, years);
     }
 
     /// <summary>What staff in this job usually earn in a team's league.</summary>
@@ -142,24 +134,35 @@ public static class NewPeople
 
     // ---- taking it back ----
 
-    private static readonly string[] AllDesks = ["68", "6c", "548", "54c", "550", "554", "558"], Letters = ["928", "92c", "930"];
+    private static readonly string[] Letters = ["928", "92c", "930"];
 
     /// <summary>Puts a staff member back as they were on disk, or as they were created, and frees the job they were given in the editor.</summary>
     public static void RevertStaff(SaveGame save, int staff)
     {
         int hired = save.Staff.Get(staff).Int("80");
         save.Staff.Revert(staff);
-        if (hired < 0 || save.Staff.Get(staff).Int("80") == hired) return;
-        var t = save.Teams.Get(hired);
-        foreach (var d in AllDesks) if (t.Int(d) == staff) t.Set(d, -1);
-        save.Teams.Put(hired, t);
+        if (hired >= 0)
+        {
+            var t = save.Teams.Get(hired);
+            foreach (var d in StaffJobs.AllDesks) if (t.Int(d) == staff) t.Set(d, -1);
+            save.Teams.Put(hired, t);
+        }
+        StaffJobs.RestoreDesks(save, staff);
+        StaffJobs.GiveBackJobs(save, staff);
     }
 
     /// <summary>Puts a team back as it was on disk, together with who was dressed for its lines and who was hired.</summary>
     public static void RevertTeam(SaveGame save, int team)
     {
         foreach (int s in save.Staff.EditedIndexes.ToList())
-            if (save.Staff.Get(s).Int("80") == team && new Record(save.Staff.Original(s).ToArray(), save.Staff.Schema).Int("80") != team) RevertStaff(save, s);
+        {
+            // Whoever came to the team here goes back, and so does whoever left it or changed jobs in it.
+            Record now = save.Staff.Get(s), was = new(save.Staff.Original(s).ToArray(), save.Staff.Schema);
+            if ((now.Int("80") == team || was.Int("80") == team) && (now.Int("80") != was.Int("80") || now.Int("88") != was.Int("88"))) RevertStaff(save, s);
+        }
+        // The arena belongs to the team's page. If the team was moved to another one, both are put back.
+        foreach (int a in new[] { save.Teams.Get(team).Int("888"), new Record(save.Teams.Original(team).ToArray(), save.Teams.Schema).Int("888") })
+            if (a >= 0 && a < save.Arenas.Count) save.Arenas.Revert(a);
         save.Teams.Revert(team);
         foreach (int p in save.Roster.PlayersOf(team).ToList())
         {

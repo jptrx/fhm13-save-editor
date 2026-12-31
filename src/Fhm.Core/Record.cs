@@ -115,9 +115,10 @@ public sealed class Record
     }
 
     public string? Text(string field) => Walker.ReadString(Data, Root[field].Offset);
-    public void SetText(string field, string value)
+    public void SetText(string field, string value) => SetText(Root[field], value);
+    public void SetText(Val v, string value)
     {
-        int o = Root[field].Offset;
+        int o = v.Node.Kind == NodeKind.Str ? v.Offset : throw new InvalidOperationException($"'{v.Node.Name}' is not a text.");
         uint oldLen = BinaryPrimitives.ReadUInt32BigEndian(Data.AsSpan(o));
         int oldEnd = o + 4 + (oldLen == uint.MaxValue ? 0 : (int)oldLen);
         var text = Encoding.BigEndianUnicode.GetBytes(value);
@@ -126,6 +127,12 @@ public sealed class Record
         text.CopyTo(b, 4);
         Splice(o, oldEnd, b);
     }
+
+    /// <summary>A colour, as the game's toolkit stores it: a kind (1 = red, green and blue), then 16 bits each for opacity, red, green, blue and padding.</summary>
+    public (byte R, byte G, byte B) Color(string field) => Data.AsSpan(Kind(field, NodeKind.Color), 11) is var c ? (c[3], c[5], c[7]) : default;
+    public void SetColor(string field, (byte R, byte G, byte B) c) =>
+        new byte[] { 1, 0xff, 0xff, c.R, c.R, c.G, c.G, c.B, c.B, 0, 0 }.CopyTo(Data.AsSpan(Kind(field, NodeKind.Color)));
+    private int Kind(string field, NodeKind kind) => Root[field] is var v && v.Node.Kind == kind ? v.Offset : throw new InvalidOperationException($"'{field}' is not a {kind}.");
 
     /// <summary>A blank item for a list (all zero, empty lists), to fill in and pass to <see cref="Add"/>.</summary>
     public static Record NewItem(Val list) => new(Walker.Blank(list.Node.Children), list.Node.Children);

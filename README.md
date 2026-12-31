@@ -17,10 +17,12 @@ To restore a backup, close the league in the game and copy the backed-up files i
 
 ## What can be edited
 
-- **Players:** ratings, potential, positions, name, birth date, hometown, nationality, family, height, weight, jersey number, reputation, injury proneness, personality, contract years, salary, cap hit, no-trade and no-movement clauses, special abilities
-- **Rosters:** move players between teams, send them to a farm team or call them up, sign free agents, release players with or without a buyout, heal injuries
-- **Teams:** names, market size, fan loyalty, media, finances, lines, special teams, captains, tactics
-- **Staff:** name, birth date, hometown, reputation, salary, coaching, management and scouting ratings, hiring
+- **Players:** ratings, potential, positions, player template, name, nickname, birth date, hometown, nationality, languages, family, height, weight, shooting side, jersey and preferred number, reputation, injury proneness, personality, favourite and disliked team, junior preference, special abilities, injuries, suspensions, retirement
+- **Contracts:** years, salary, cap hit, no-trade and no-movement clauses, entry-level contracts, league rights
+- **Rosters:** move players between teams, send them to a farm team or call them up, sign free agents, release players with or without a buyout, release or retire a whole team
+- **Teams:** names, colours, market size, fan loyalty, media, finances, lines, special teams, captains, tactics, rivals, retired numbers, farm teams, college details
+- **Arenas:** name, city, seats, boxes, quality, ice size, average attendance
+- **Staff:** name, nickname, birth date, hometown, nationality, where they are based, reputation, job, team, salary, contract length, playing style, favourite tactics, coaching, management and scouting ratings, retirement
 - **Leagues:** names, trophy, salary cap and floor
 - **Offers:** accept, change or decline open trades and transfers, and settle your own contract offers
 - **New people:** create players and staff
@@ -67,6 +69,28 @@ The same page has the salary, transfer and staff budgets, this season's transfer
 ## Offers
 
 The Offers tab lists open trades and transfers in the whole save, and contracts your team has offered. Accepting completes the deal at once, and the money is booked when you save. Offers that include draft picks can be declined here, but have to be accepted in the game.
+
+## Injuries, suspensions and retirement
+
+A player's **Profile** page has all three.
+
+- Choose an injury, then set the day it happened and the days left. **Heal injury** takes it away.
+- A suspension is a number of games in the player's current league.
+- **Retire player** ends the contract without a buyout. **Bring back as a free agent** undoes a retirement, also one from the game.
+
+## League rights
+
+In leagues where teams keep the rights to players, such as the NHL and the Canadian junior leagues, the **Team and contract** page shows which team may sign the player. The rights to a player under contract stay with the club.
+
+## Jobs of staff
+
+Open a staff member's page, choose a team, a job, a salary and a length under **Job**, and press **Give this job**. It works for people who already have a job too. A team has one head coach and one general manager, so whoever had the job is let go, and the page says who that is. Managers played by a person can't be changed here.
+
+## Team details and arenas
+
+- When a farm team changes clubs, the players its old club had there go back to that club.
+- Some teams share an arena. A change shows for all of them.
+- **Release all players** and **Retire all players** include the farm teams' players under contract with the club. To undo it, reopen the league without saving.
 
 ## New players and staff
 

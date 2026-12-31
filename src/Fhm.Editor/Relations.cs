@@ -18,11 +18,11 @@ public static class Relations
     // ---- hometown ----
 
     /// <summary>Lets the user pick a city, or returns -1. Places in the person's own country come first.</summary>
-    public static int PickCity(Lookup x, int nation, Window? owner = null)
+    public static int PickCity(Lookup x, int nation, Window? owner = null, string title = "Hometown")
     {
         var places = x.Save.Places;
         var items = Busy(() => places.Cities.Select((c, i) => new PickItem(i, c.Name, places.Region(c), c.People + (c.Nation == nation ? 1e10 : 0))).ToList());
-        var d = new PickDialog("Hometown", "Type a city. Add the state or the country if there are several with the same name.", items) { Owner = owner ?? Owner };
+        var d = new PickDialog(title, "Type a city. Add the state or the country if there are several with the same name.", items) { Owner = owner ?? Owner };
         return d.ShowDialog() == true && d.Picked is { } p ? p.Id : -1;
     }
 
@@ -62,6 +62,14 @@ public static class Relations
             if (name == "" || !suits(i, year) || (!retired && d[at[5]] != 0)) return null;
             return new PickItem(i, name, string.Join(", ", new[] { year > 0 ? $"born {year}" : "", x.Nation(from), x.Team(team) }.Where(s => s != "")), from == nation ? 1 : 0);
         }).OfType<PickItem>()];
+    }
+
+    /// <summary>Lets the user choose someone who plays, or a retired player.</summary>
+    public static Kin? PickPerson(Lookup x, bool retired, string title, string hint)
+    {
+        var items = Busy(() => People(x, retired, (_, _) => true, -1));
+        var d = new PickDialog(title, hint, items) { Owner = Owner };
+        return d.ShowDialog() == true && d.Picked is { } p ? new Kin(retired, p.Id) : null;
     }
 
     private static void PickFather(Lookup x, Kin son)

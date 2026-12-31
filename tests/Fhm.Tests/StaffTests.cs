@@ -21,7 +21,7 @@ static class StaffTests
         foreach (var m in made)
         {
             var r = s.Staff.Get(m.Index);
-            check($"staff: a new {m.Name} is out of work", r.Int("88") == m.Role && r.Int("80") == -1 && new[] { "2bc", "178", "18e", "190", "26c", "1a8", "1ac", "1b0", "1b4" }.All(f => r.Number(f) == 0), m.Role == 4 ? $"{hired} scouts were given jobs first" : "");
+            check($"staff: a new {m.Name} is out of work", r.Int("88") == m.Role && r.Int("80") == -1 && new[] { "2bc", "178", "18e", "190", "26c", "1b4" }.All(f => r.Number(f) == 0) && r.Int("1a8") == -1 && r.Int("1ac") == -1 && s.Places.States.Any(p => p.Number == r.Int("1b0") && p.Nation == 121), m.Role == 4 ? $"{hired} scouts were given jobs first" : "");
         }
         int scout = made.First(m => m.Role == 4).Index;
         check("staff: the new scout can be hired", NewPeople.CantHire(s, scout, mine) is null, "");

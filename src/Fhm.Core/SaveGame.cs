@@ -15,6 +15,7 @@ public sealed class SaveGame
     public DatFile Leagues { get; }
     public DatFile Rules { get; }
     public DatFile Trades { get; }
+    public DatFile Arenas { get; }
     /// <summary>Players who retired before the league was saved. It's a big file that few edits need, so it's read when it's first asked for.</summary>
     public DatFile Retired => _retired.Value;
     private readonly Lazy<DatFile> _retired;
@@ -36,7 +37,11 @@ public sealed class SaveGame
 
     private readonly Dictionary<string, (long Length, DateTime Time)> _stamps = [];
 
-    private DatFile[] Files => _retired.IsValueCreated ? [Players, Teams, Staff, Leagues, Rules, Trades, Retired] : [Players, Teams, Staff, Leagues, Rules, Trades];
+    private DatFile[] Files => _retired.IsValueCreated ? [Players, Teams, Staff, Leagues, Rules, Trades, Arenas, Retired] : [Players, Teams, Staff, Leagues, Rules, Trades, Arenas];
+    internal const int JulianDay = 1721426;   // day 0 of .NET's calendar, in the days the game counts
+    public string Nickname(Record person) => Names[person.Int("20")];
+    /// <summary>Sets the nickname of a player or a staff member; an empty one takes it away.</summary>
+    public void SetNickname(Record person, string nickname) => person.Set("20", nickname.Trim() is { Length: > 0 } n ? Names.GetOrAdd(n, person.Int("18")) : -1);
     public bool IsDirty => Names.IsDirty || Files.Any(f => f.IsDirty);
     public int EditedRecords => Files.Sum(f => f.EditedCount);
 
@@ -55,11 +60,14 @@ public sealed class SaveGame
         Directory.EnumerateDirectories(root, "*.lg").Where(d => File.Exists(System.IO.Path.Combine(d, "players.dat")))
             .OrderByDescending(d => File.GetLastWriteTimeUtc(System.IO.Path.Combine(d, "players.dat")));
 
+    /// <summary>Who lost a job to whom since the league was opened, so that undoing the one also undoes the other.</summary>
+    internal Dictionary<int, List<StaffJobs.LostJob>> LostJobs { get; } = [];
+
     public SaveGame(string folder)
     {
         Folder = System.IO.Path.GetFullPath(folder);
         DatFile Open(string name) => DatFile.Load(Stamp(name + ".dat"), FileSchema.For(name));
-        (Players, Teams, Staff, Leagues, Rules, Trades) = (Open("players"), Open("teams"), Open("personal"), Open("leagues"), Open("rules"), Open("trade"));
+        (Players, Teams, Staff, Leagues, Rules, Trades, Arenas) = (Open("players"), Open("teams"), Open("personal"), Open("leagues"), Open("rules"), Open("trade"), Open("arenas"));
         string retired = Stamp("retired.dat");
         _retired = new(() => DatFile.Load(retired, Players.Schema.In("retired")));
         _family = new(() => new Family(this));

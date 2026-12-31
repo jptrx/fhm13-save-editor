@@ -56,6 +56,7 @@ public static class Pages
             new FieldGroup("Identity",
                 new TextField("First name", () => p.FirstName, v => p.SetName(true, v)),
                 new TextField("Last name", () => p.LastName, v => p.SetName(false, v)),
+                Details.Nickname(() => p.Nickname, v => p.Nickname = v),
                 new DateField("Date of birth", () => PlayerEdit.Birthday(p.Rec), p.SetBirthday, x.Save.Today.AddYears(-60), x.Save.Today.AddYears(-13)),
                 Relations.Hometown(x, () => p.Rec.Int("70"), c => p.Set("70", c), () => p.Rec.Int("68")),
                 Nation("Nationality", "68", false), Nation("2nd nationality", "6a", true), Nation("3rd nationality", "6c", true)),
@@ -63,14 +64,21 @@ public static class Pages
             new FieldGroup("Body and equipment",
                 new NumberField("Height (inches)", () => Get("52"), v => p.Set("52", v), 48, 96),
                 new NumberField("Weight (lb)", () => Get("50"), v => p.Set("50", v), 90, 400),
+                new ChoiceField(goalie ? "Catches" : "Shoots", ["Right", "Left"], () => p.Rec.Int("850") - 1, i => p.Set("850", i + 1)),
                 new NumberField("Jersey number", () => Get("75a"), v => p.Set("75a", v), 0, 99),
+                new NumberField("Preferred number", () => Get("702"), v => p.Set("702", v), 0, 99),
                 Rating("Reputation (0-100)", () => Get("638"), v => p.Set("638", v), 100)),
-            new FieldGroup("Health",
-                new InfoField("", () => p.Injury is { } i ? $"Injured: {i}" : "Healthy"),
-                new ActionField("Heal injury", p.Heal, () => p.IsInjured)),
-            positions, SpecialAbilities(p), G("Injury proneness (lower is better)", Injury)]);
+            Details.Health(x, p), .. Details.Suspensions(x, p) is { } banned ? new[] { banned } : [],
+            positions, PlayingRole(x, p, goalie), SpecialAbilities(p), Details.Languages(p), Details.Preferences(x, p), G("Injury proneness (lower is better)", Injury), Details.Career(x, p)]);
 
         return [skills, profile, new FieldPage("Personality", G("Personality and development", Hidden)), Contract(x, p)];
+    }
+
+    private static FieldGroup PlayingRole(Lookup x, PlayerEdit p, bool goalie)
+    {
+        var roles = Enumerable.Range(0, x.Save.Roles.Length).Where(i => PlayerEdit.IsGoalieRole(i) == goalie && x.Save.Roles[i].Display != "").OrderBy(i => x.Save.Roles[i].Display, StringComparer.Ordinal).ToList();
+        return new("Player template", new ChoiceField("Template", [.. roles.Select(i => x.Save.Roles[i].Display)], () => roles.IndexOf(p.Rec.Int("5fc")), i => p.Set("5fc", roles[i])).Wide(),
+            new InfoField("", () => "The kind of player the game takes them for."));
     }
 
     private static FieldGroup SpecialAbilities(PlayerEdit p)
@@ -146,7 +154,8 @@ public static class Pages
     private static List<FieldGroup> ContractGroups(Lookup x, PlayerEdit p)
     {
         var interest = Interest(x, p);
-        if (p.Contract is null) return interest is null ? [TeamPicker(x, p)] : [TeamPicker(x, p), interest];
+        var rights = Details.Rights(x, p);
+        if (p.Contract is null) return [.. new[] { TeamPicker(x, p), interest, rights }.OfType<FieldGroup>()];
         Record R() => p.Rec;
         int current = R().Int(p.Contract!["6a"]);
         int Years() { int n = 0; var s = PlayerEdit.SalarySlots(p.Contract!); while (current + n < s.Length / 2 && R().Int(s[(current + n) * 2]["v1"]) != -1) n++; return n; }
@@ -169,6 +178,7 @@ public static class Pages
             new CheckField("No-trade clause", () => R().Int(p.Contract!["1c"]) != 0, v => p.Set(p.Contract!["1c"], v ? 1 : 0)),
             new CheckField("No-movement clause", () => R().Int(p.Contract!["1d"]) != 0, v => p.Set(p.Contract!["1d"], v ? 1 : 0)),
         };
+        if (p.CanBeEntryLevel) terms.Add(new CheckField("Entry-level contract", () => p.IsEntryLevel, v => p.IsEntryLevel = v));
         Field[] Salaries(bool minor) => [.. Enumerable.Range(0, have).Where(y => !minor || R().Int(Slot(y, true)) != -1).Select(y =>
             new NumberField(y == 0 ? "Current year" : $"Year {y + 1}", () => R().Number(Slot(y, minor)), v => p.Set(Slot(y, minor), v), 0, top) { Money = true })];
         var groups = new List<FieldGroup> { TeamPicker(x, p), new("Contract", [.. terms]), new("Salary (USD)", Salaries(false)) };
@@ -177,6 +187,7 @@ public static class Pages
         if (p.Rec.Int("80") != p.Rec.Int("864")) groups.Insert(2, Rules(x, p.Rec.Int("80")));
         groups.Add(Release(x, p));
         if (interest is not null) groups.Add(interest);
+        if (rights is not null) groups.Add(rights);
         return groups;
     }
 
@@ -189,7 +200,8 @@ public static class Pages
         Field Choice(string label, string f, int first, params string[] o) => new ChoiceField(label, o, () => r.Int(f) - first, i => Set(f, i + first));
         const double top = 2_000_000_000;
         var team = new FieldPage("Team",
-            new FieldGroup("Identity", Text("City / place", "str3"), Text("Nickname", "str4"), Text("Abbreviation", "str5", 4)),
+            new FieldGroup("Identity", Text("City / place", "str3"), Text("Nickname", "str4"), Text("Abbreviation", "str5", 4),
+                new CheckField("Nickname in front of the city", () => r.Flag("820"), v => Set("820", v ? 1 : 0)), new CheckField("Always show the nickname only", () => r.Flag("482"), v => Set("482", v ? 1 : 0))),
             new FieldGroup("Market and fans",
                 Choice("Market size", "870", 0, "Very Small", "Small", "Average", "Big", "Very Big", "Huge"),
                 Choice("Fan loyalty", "872", 0, "Disloyal", "Normal", "Loyal", "Very Loyal", "Fanatic")),
@@ -242,7 +254,7 @@ public static class Pages
                 new FieldGroup("Buyouts and retained salary (USD)", [.. buyouts, new InfoField("", () => "Counts against the salary cap.")]),
             ];
         });
-        return [team, finances, new FieldPage("Lines", () => Lines(x, index, r, false)), new FieldPage("Special teams", () => Lines(x, index, r, true)), new FieldPage("Tactics", () => TacticsPage(x, index, r))];
+        return [team, Details.ColoursAndHistory(x, index, r), Details.Arena(x, index, r), finances, new FieldPage("Lines", () => Lines(x, index, r, false)), new FieldPage("Special teams", () => Lines(x, index, r, true)), new FieldPage("Tactics", () => TacticsPage(x, index, r))];
     }
 
     private static List<FieldGroup> Lines(Lookup x, int team, Record r, bool special)
@@ -393,12 +405,14 @@ public static class Pages
         {
             new TextField("First name", () => save.Names[r.Int("18")], v => Name("18", v)),
             new TextField("Last name", () => save.Names[r.Int("1c")], v => Name("1c", v)),
+            Details.Nickname(() => save.Nickname(r), v => { save.SetNickname(r, v); save.Staff.Put(index, r); }),
             new DateField("Date of birth", () => PlayerEdit.Birthday(r), d => { r.Set("year", d.Year); r.Set("month", d.Month); Set("day", d.Day); }, save.Today.AddYears(-100), save.Today.AddYears(-18)),
         };
         identity.Add(Relations.Hometown(x, () => r.Int("70"), c => Set("70", c), () => r.Int("68")));
+        identity.AddRange(Details.StaffIdentity(x, r, Set));
         if (r.Int("16a") <= 100) identity.Add(Rating("Reputation (0-100)", () => r.Number("16a"), v => Set("16a", v), 100));
-        if (r.Int("2bc") >= 0) identity.Add(new NumberField("Salary (USD)", () => r.Number("2bc"), v => Set("2bc", v), 0, 200_000_000) { Money = true });
-        var groups = new List<FieldGroup> { new("Identity", [.. identity]), G("Coaching", StaffCoach), G("Management", StaffManage), G("Scouting and training", StaffScout) };
+        if (r.Int("2bc") > 0) identity.Add(new NumberField("Salary (USD)", () => r.Number("2bc"), v => Set("2bc", v), 0, 200_000_000) { Money = true });
+        var groups = new List<FieldGroup> { new("Identity", [.. identity]), Details.Style(x, r, Set), G("Coaching", StaffCoach), G("Management", StaffManage), G("Scouting and training", StaffScout) };
         if (x.MyTeam is >= 0 and var mine && r.Int("80") != mine && !r.Flag("4f"))
         {
             bool Open() => NewPeople.StaffInterested(save, r, mine);
@@ -406,16 +420,8 @@ public static class Pages
                 new InfoField("", () => Open() ? $"Would consider {x.Team(mine)}." : $"Thinks {x.Team(mine)} is beneath them. The game decides that from reputation, so the button lowers their reputation to what the league can attract. Their skills stay."),
                 new ActionField($"Make interested in {x.Team(mine)}", () => NewPeople.MakeStaffInterested(save, index, mine), () => !Open()) { Hint = "rebuild" }));
         }
-        if (x.MyTeam is >= 0 and var team && r.Int("80") < 0 && !r.Flag("4f"))
-        {
-            double salary = NewPeople.UsualSalary(save, r.Int("88"), team), years = 2;
-            string? No() => NewPeople.CantHire(save, index, team);
-            groups.Insert(2, new("Hire",
-                new InfoField("", () => No() ?? $"Joins {x.Team(team)} at once. The salary suggested is what others in this job usually earn in the league."),
-                new NumberField("Salary", () => salary, v => salary = v, 0, 50_000_000) { Money = true },
-                new NumberField("Years", () => years, v => years = v, 1, 4),
-                new ActionField($"Hire for {x.Team(team)}", () => NewPeople.Hire(save, index, team, (int)salary, (int)years), () => No() is null) { Hint = "rebuild" }));
-        }
+        if (Details.Job(x, index, r) is { } job) groups.Insert(1, job);
+        if (Details.StaffCareer(x, index, r) is { } career) groups.Add(career);
         return [new FieldPage("Staff member", [.. groups])];
     }
 

@@ -162,9 +162,16 @@ public sealed partial class Roster
     private void SetRights(Record r, int team, int holder)
     {
         int league = LeagueOf(team);
-        int rules = _save.Leagues.Get(league).Int("63a");
-        // Only some leagues, such as the NHL, keep rights; elsewhere the game doesn't record the new team.
-        if (holder >= 0 && (rules >= _save.Rules.Count || !_save.Rules.Get(rules).Flag("210"))) return;
+        if (holder >= 0 && !KeepsRights(league)) return;
+        SetHolder(r, league, holder);
+    }
+
+    /// <summary>Only some leagues, such as the NHL, keep rights; elsewhere the game doesn't record who has them.</summary>
+    public bool KeepsRights(int league) => _save.Leagues.Get(league).Int("63a") is var rules && rules < _save.Rules.Count && _save.Rules.Get(rules).Flag("210");
+
+    internal void SetHolder(Record r, int league, int holder)
+    {
+        if (holder < 0) holder = -2;
         var entry = r.Root["list5"].Items.FirstOrDefault(e => r.Int(e["v1"]) == league);
         if (entry is not null) { r.Set(entry["v2"], holder); return; }
         if (holder < 0) return;

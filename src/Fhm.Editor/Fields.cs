@@ -70,10 +70,12 @@ public sealed class CheckField(string label, Func<bool> get, Action<bool> set) :
 public sealed class TextField(string label, Func<string> get, Action<string> set, int maxLength = 40) : Field(label)
 {
     public int MaxLength => maxLength;
+    /// <summary>May be left empty.</summary>
+    public bool Optional { get; init; }
     public string Value
     {
         get => get();
-        set { if (!string.IsNullOrWhiteSpace(value) && value.Trim() != get()) { set(value.Trim()); Changed?.Invoke(); } Refresh(); }
+        set { if ((Optional || !string.IsNullOrWhiteSpace(value)) && value.Trim() != get()) { set(value.Trim()); Changed?.Invoke(); } Refresh(); }
     }
 }
 

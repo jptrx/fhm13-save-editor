@@ -1,7 +1,7 @@
 namespace Fhm.Core;
 
 /// <summary>Edits one player and keeps the values the game derives from the attributes in step.</summary>
-public sealed class PlayerEdit
+public sealed partial class PlayerEdit
 {
     public static readonly string[] Positions = ["G", "LD", "RD", "LW", "C", "RW"];
     /// <summary>The highest value the game's commissioner mode takes for an attribute. Position ratings and the pass/shoot tendency stop at 20.</summary>
@@ -179,7 +179,7 @@ public sealed class PlayerEdit
     }
 
     private static readonly int[] UsualRoles = [15, 5, 5, 40, 24, 40];   // by position
-    internal static bool IsGoalieRole(int role) => role is >= 10 and <= 15;
+    public static bool IsGoalieRole(int role) => role is >= 10 and <= 15;
 
     public void Revert()
     {
