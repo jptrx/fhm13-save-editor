@@ -18,7 +18,7 @@ var sw = Stopwatch.StartNew();
 var save = new SaveGame(source);
 Console.WriteLine($"loaded {save.Name}, game date {save.Today}, {save.Players.Count} players, {save.Teams.Count} teams, {save.Staff.Count} staff in {sw.ElapsedMilliseconds} ms");
 
-foreach (var f in new[] { save.Players, save.Teams, save.Staff, save.Leagues, save.Rules, save.Trades })
+foreach (var f in new[] { save.Players, save.Teams, save.Staff, save.Leagues, save.Rules, save.Trades, save.Retired })
 {
     string t = Path.Combine(work, f.Schema.FileName);
     using (var s = File.Create(t)) f.WriteTo(s);
@@ -135,5 +135,7 @@ RosterTests.Run(source, work, Check);
 ReleaseTests.Run(source, work, Check);
 NewFeatureTests.Run(source, work, Check);
 LimitTests.Run(source, work, Check);
+FamilyTests.Run(source, work, Check);
+StaffTests.Run(source, work, Check);
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed == 0 ? 0 : 1;

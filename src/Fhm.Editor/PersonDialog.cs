@@ -14,6 +14,8 @@ public sealed class PersonDialog : Window
     private readonly TextBox _first = new() { MaxLength = 30 }, _last = new() { MaxLength = 30 };
     private readonly ComboBox _nation = new(), _role = new();
     private readonly DatePicker _born = new();
+    private readonly Button _home = new() { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+    private int _city = -1;
     private readonly CheckBox? _copy, _join;
     private bool _picked;
     private readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Opacity = 0.75 };
@@ -44,7 +46,7 @@ public sealed class PersonDialog : Window
             g.Children.Add(c);
             form.Children.Add(g);
         }
-        Add("First name", _first); Add("Last name", _last); Add("Nation", _nation); Add(player ? "Position" : "Job", _role); Add("Born", _born);
+        Add("First name", _first); Add("Last name", _last); Add("Nation", _nation); Add("Hometown", _home); Add(player ? "Position" : "Job", _role); Add("Born", _born);
         if (selected is not null && (selected as StaffRow)?.Job is not ("Owner" or "Other" or ""))
         {
             _like = selected.Index;
@@ -59,6 +61,9 @@ public sealed class PersonDialog : Window
         }
         if (x.MyTeam >= 0) form.Children.Add(_join = new CheckBox { Content = new TextBlock { Text = $"{(player ? "Sign with" : "Hire for")} {x.Team(x.MyTeam)}", TextTrimming = TextTrimming.CharacterEllipsis }, IsChecked = true });
         form.Children.Add(_note);
+        void ShowHome() => _home.Content = new TextBlock { Text = _city < 0 ? "Any in the country" : x.Save.Places.Name(_city), TextTrimming = TextTrimming.CharacterEllipsis };
+        ShowHome();
+        _home.Click += (_, _) => { if (Relations.PickCity(x, ((Choice)_nation.SelectedItem).Id, this) is >= 0 and var c) { _city = c; ShowHome(); } };
         _role.SelectionChanged += (_, _) => { _picked = true; Update(); };
         if (_join is not null) _join.Click += (_, _) => Update();
         var ok = new Button { Content = "Create", IsDefault = true, MinWidth = 90 };
@@ -91,6 +96,14 @@ public sealed class PersonDialog : Window
             : _player ? "The new player will be a free agent. You can change everything else afterwards." : "The new staff member will be unemployed. You can change everything else afterwards.");
     }
 
+    private void SetHome(DatFile file, int index)
+    {
+        if (_city < 0) return;
+        var r = file.Get(index);
+        r.Set("70", _city);
+        file.Put(index, r);
+    }
+
     /// <summary>Creates the person and returns their index.</summary>
     public int Create()
     {
@@ -100,10 +113,12 @@ public sealed class PersonDialog : Window
         if (_player)
         {
             int p = NewPeople.Player(_x.Save, _first.Text, _last.Text, nation, Role, born, like);
+            SetHome(_x.Save.Players, p);
             if (join) _x.Save.Roster.Sign(new PlayerEdit(_x.Save, p), _x.MyTeam, 2);
             return p;
         }
         int s = NewPeople.StaffMember(_x.Save, _first.Text, _last.Text, nation, Role, born, like);
+        SetHome(_x.Save.Staff, s);
         if (join) NewPeople.Hire(_x.Save, s, _x.MyTeam, NewPeople.UsualSalary(_x.Save, Role, _x.MyTeam));
         return s;
     }

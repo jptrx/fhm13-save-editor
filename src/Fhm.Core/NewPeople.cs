@@ -19,8 +19,10 @@ public static class NewPeople
     {
         var model = like >= 0 ? save.Players.Get(like) : null;
         if (model is not null && !CanCopy(model, position)) throw new ArgumentException("A goalie can't have the ratings of a skater, or a skater those of a goalie.");
-        var r = save.Players.Get(Template(save.Players, r => r.Int("864") == -1 && r.Int("80") == -1 && r.Int("38") == position && r.Int("874") == -1 && r.Root["list3"].Items.Length == 0,
-            born.Year, nation, "no unattached player without a history was found to start from"));
+        int start = Template(save.Players, r => r.Int("864") == -1 && r.Int("80") == -1 && r.Int("38") == position && r.Int("874") == -1 && r.Root["list3"].Items.Length == 0,
+            born.Year, nation);
+        if (start < 0) throw new InvalidOperationException("Can't create this person: no unattached player without a history was found to start from.");
+        var r = save.Players.Get(start);
 
         r.Set("5c", save.Players.Count);
         r.Set("90", save.Side.NextPlayerId + save.Players.AddedCount);
@@ -51,7 +53,14 @@ public static class NewPeople
     /// <returns>The new staff member's index. They have no team.</returns>
     public static int StaffMember(SaveGame save, string first, string last, int nation, int role, DateOnly born, int like = -1)
     {
-        var r = save.Staff.Get(Template(save.Staff, r => r.Int("80") == -1 && r.Int("88") == role && !r.Flag("2b8"), born.Year, nation, "no unemployed staff member with this job was found to start from"));
+        // During the season a league can be without a single unemployed scout. Then it's someone with a job, who leaves the job behind.
+        bool Suits(Record r) => r.Int("88") == role && !r.Flag("2b8");
+        int from = Template(save.Staff, r => Suits(r) && r.Int("80") == -1, born.Year, nation);
+        if (from < 0) from = Template(save.Staff, r => Suits(r) && r.Int("26c") == 0, born.Year, nation);
+        if (from < 0) throw new InvalidOperationException("Can't create this person: no staff member with this job was found to start from.");
+        var r = save.Staff.Get(from);
+        r.Set("80", -1);
+        foreach (var f in new[] { "178", "2bc", "18e", "190", "26c" }) r.Set(f, 0);   // contract and salary
         r.Set("5c", save.Staff.Count);
         r.Set("2a4", save.Side.NextStaffId + save.Staff.AddedCount);
         r.Set("204", -1); r.Set("2b0", -1);   // not a former player, no photo
@@ -70,19 +79,20 @@ public static class NewPeople
         r.Set("1c", save.Names.GetOrAdd(last.Trim(), r.Int("1c")));
         r.Set("20", -1);   // no nickname
         r.Set("year", born.Year); r.Set("month", born.Month); r.Set("day", born.Day);
+        r.Set("74", -1);   // a tie to a team
         if (r.Int("68") == nation) return;
         // Give them the birthplace of a compatriot.
         for (int i = 0; i < file.SavedCount; i++)
-            if (file.Get(i) is var c && c.Int("68") == nation && c.Int("70") > 0) { r.Set("70", c.Int("70")); r.Set("74", c.Int("74")); break; }
+            if (file.Get(i) is var c && c.Int("68") == nation && c.Int("70") > 0) { r.Set("70", c.Int("70")); break; }
         r.Set("68", nation);
     }
 
-    /// <summary>The best record to start from: hardly any history, then the closest age, then the same nation.</summary>
-    private static int Template(DatFile file, Func<Record, bool> suits, int year, int nation, string none)
+    /// <summary>The best record to start from: hardly any history, then the closest age, then the same nation. -1 if there is none.</summary>
+    private static int Template(DatFile file, Func<Record, bool> suits, int year, int nation)
     {
         var found = Enumerable.Range(0, file.SavedCount).AsParallel().Where(i => file.Original(i).Length < 6000).Select(i => (Index: i, Rec: new Record(file.Original(i).ToArray(), file.Schema)))
             .Where(c => !c.Rec.Flag("4f") && suits(c.Rec)).Select(c => (c.Index, Size: c.Rec.Data.Length, Years: Math.Abs(c.Rec.Int("year") - year), Same: c.Rec.Int("68") == nation)).ToList();
-        if (found.Count == 0) throw new InvalidOperationException("Can't create this person: " + none + ".");
+        if (found.Count == 0) return -1;
         int small = found.Min(c => c.Size) + 100;
         return found.Where(c => c.Size <= small).OrderBy(c => c.Years).ThenBy(c => !c.Same).ThenBy(c => c.Index).First().Index;
     }

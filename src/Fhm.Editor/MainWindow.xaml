@@ -50,6 +50,14 @@
       <TextBlock Text="{Binding Value, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4" />
     </DataTemplate>
 
+    <DataTemplate DataType="{x:Type l:PickField}">
+      <Grid Margin="0,2" MinHeight="34"><Grid.ColumnDefinitions><ColumnDefinition Width="98" /><ColumnDefinition /></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" ToolTip="{Binding Label}" />
+        <Button Grid.Column="1" Command="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip="{Binding Value, Mode=OneWay}" AutomationProperties.Name="{Binding Spoken, Mode=OneWay}">
+          <TextBlock Text="{Binding Value, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+        </Button>
+      </Grid>
+    </DataTemplate>
     <DataTemplate DataType="{x:Type l:ActionField}">
       <Button Content="{Binding Label}" Command="{Binding}" HorizontalAlignment="Stretch" Margin="0,6,0,2" />
     </DataTemplate>

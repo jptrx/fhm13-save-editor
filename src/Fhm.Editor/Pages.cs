@@ -51,12 +51,15 @@ public static class Pages
 
         var positions = new FieldGroup("Positions", [.. new[] { "Goalie", "Left Defence", "Right Defence", "Left Wing", "Centre", "Right Wing" }
             .Select((n, i) => Rating(n, () => p.PositionRating(i), v => p.SetPositionRating(i, (int)v)))]);
-        var profile = new FieldPage("Profile",
+        // Built when it's opened: the family needs the big file of retired players.
+        var profile = new FieldPage("Profile", () => [
             new FieldGroup("Identity",
                 new TextField("First name", () => p.FirstName, v => p.SetName(true, v)),
                 new TextField("Last name", () => p.LastName, v => p.SetName(false, v)),
                 new DateField("Date of birth", () => PlayerEdit.Birthday(p.Rec), p.SetBirthday, x.Save.Today.AddYears(-60), x.Save.Today.AddYears(-13)),
+                Relations.Hometown(x, () => p.Rec.Int("70"), c => p.Set("70", c), () => p.Rec.Int("68")),
                 Nation("Nationality", "68", false), Nation("2nd nationality", "6a", true), Nation("3rd nationality", "6c", true)),
+            Relations.FamilyOf(x, p),
             new FieldGroup("Body and equipment",
                 new NumberField("Height (inches)", () => Get("52"), v => p.Set("52", v), 48, 96),
                 new NumberField("Weight (lb)", () => Get("50"), v => p.Set("50", v), 90, 400),
@@ -65,7 +68,7 @@ public static class Pages
             new FieldGroup("Health",
                 new InfoField("", () => p.Injury is { } i ? $"Injured: {i}" : "Healthy"),
                 new ActionField("Heal injury", p.Heal, () => p.IsInjured)),
-            positions, SpecialAbilities(p), G("Injury proneness (lower is better)", Injury));
+            positions, SpecialAbilities(p), G("Injury proneness (lower is better)", Injury)]);
 
         return [skills, profile, new FieldPage("Personality", G("Personality and development", Hidden)), Contract(x, p)];
     }
@@ -392,6 +395,7 @@ public static class Pages
             new TextField("Last name", () => save.Names[r.Int("1c")], v => Name("1c", v)),
             new DateField("Date of birth", () => PlayerEdit.Birthday(r), d => { r.Set("year", d.Year); r.Set("month", d.Month); Set("day", d.Day); }, save.Today.AddYears(-100), save.Today.AddYears(-18)),
         };
+        identity.Add(Relations.Hometown(x, () => r.Int("70"), c => Set("70", c), () => r.Int("68")));
         if (r.Int("16a") <= 100) identity.Add(Rating("Reputation (0-100)", () => r.Number("16a"), v => Set("16a", v), 100));
         if (r.Int("2bc") >= 0) identity.Add(new NumberField("Salary (USD)", () => r.Number("2bc"), v => Set("2bc", v), 0, 200_000_000) { Money = true });
         var groups = new List<FieldGroup> { new("Identity", [.. identity]), G("Coaching", StaffCoach), G("Management", StaffManage), G("Scouting and training", StaffScout) };

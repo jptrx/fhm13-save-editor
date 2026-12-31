@@ -10,7 +10,7 @@
     <SelfContained>false</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <DebugType>embedded</DebugType>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <PathMap>$(MSBuildThisFileDirectory)=/editor/</PathMap>
     <RootNamespace>Fhm.Editor</RootNamespace>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>

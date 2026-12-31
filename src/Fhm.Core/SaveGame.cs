@@ -15,6 +15,12 @@ public sealed class SaveGame
     public DatFile Leagues { get; }
     public DatFile Rules { get; }
     public DatFile Trades { get; }
+    /// <summary>Players who retired before the league was saved. It's a big file that few edits need, so it's read when it's first asked for.</summary>
+    public DatFile Retired => _retired.Value;
+    private readonly Lazy<DatFile> _retired;
+    public Family Family => _family.Value;
+    private readonly Lazy<Family> _family;
+    public Places Places { get; }
     public NamesFile Names { get; }
     public string[] Nations { get; }
     internal int[] Continents { get; }   // by nation
@@ -30,7 +36,7 @@ public sealed class SaveGame
 
     private readonly Dictionary<string, (long Length, DateTime Time)> _stamps = [];
 
-    private DatFile[] Files => [Players, Teams, Staff, Leagues, Rules, Trades];
+    private DatFile[] Files => _retired.IsValueCreated ? [Players, Teams, Staff, Leagues, Rules, Trades, Retired] : [Players, Teams, Staff, Leagues, Rules, Trades];
     public bool IsDirty => Names.IsDirty || Files.Any(f => f.IsDirty);
     public int EditedRecords => Files.Sum(f => f.EditedCount);
 
@@ -54,10 +60,14 @@ public sealed class SaveGame
         Folder = System.IO.Path.GetFullPath(folder);
         DatFile Open(string name) => DatFile.Load(Stamp(name + ".dat"), FileSchema.For(name));
         (Players, Teams, Staff, Leagues, Rules, Trades) = (Open("players"), Open("teams"), Open("personal"), Open("leagues"), Open("rules"), Open("trade"));
+        string retired = Stamp("retired.dat");
+        _retired = new(() => DatFile.Load(retired, Players.Schema.In("retired")));
+        _family = new(() => new Family(this));
         Names = new NamesFile(Stamp("names.dat"));
         var nations = Open("nations");
         Nations = [.. Enumerable.Range(0, nations.Count).Select(i => nations.Get(i).Text("str1") ?? "")];
         Continents = [.. Enumerable.Range(0, nations.Count).Select(i => nations.Get(i).Int("9c"))];
+        Places = new Places(DatFile.ReadAllShared(Stamp("cities.dat")), DatFile.ReadAllShared(Stamp("states.dat")), Nations);
         var roles = Open("template");
         Roles = [.. Enumerable.Range(0, roles.Count).Select(i => roles.Get(i)).Select(r => (r.Text("str1") ?? "", r.Text("str2") ?? ""))];
         Today = ReadDate(File.ReadAllBytes(Stamp("world.dat")));

@@ -17,10 +17,10 @@ To restore a backup, close the league in the game and copy the backed-up files i
 
 ## What can be edited
 
-- **Players:** ratings, potential, positions, name, birth date, nationality, height, weight, jersey number, reputation, injury proneness, personality, contract years, salary, cap hit, no-trade and no-movement clauses, special abilities
+- **Players:** ratings, potential, positions, name, birth date, hometown, nationality, family, height, weight, jersey number, reputation, injury proneness, personality, contract years, salary, cap hit, no-trade and no-movement clauses, special abilities
 - **Rosters:** move players between teams, send them to a farm team or call them up, sign free agents, release players with or without a buyout, heal injuries
 - **Teams:** names, market size, fan loyalty, media, finances, lines, special teams, captains, tactics
-- **Staff:** name, birth date, reputation, salary, coaching, management and scouting ratings, hiring
+- **Staff:** name, birth date, hometown, reputation, salary, coaching, management and scouting ratings, hiring
 - **Leagues:** names, trophy, salary cap and floor
 - **Offers:** accept, change or decline open trades and transfers, and settle your own contract offers
 - **New people:** create players and staff
@@ -70,7 +70,16 @@ The Offers tab lists open trades and transfers in the whole save, and contracts 
 
 ## New players and staff
 
-**New player** and **New staff** above the lists ask for a name, nation, position or job, and birth date. Tick **Same ratings as** to copy the person selected in the list. The person created last can be removed again with **Remove** until you save.
+**New player** and **New staff** above the lists ask for a name, nation, hometown, position or job, and birth date. Tick **Same ratings as** to copy the person selected in the list. The person created last can be removed again with **Remove** until you save.
+
+## Family
+
+A player's **Profile** page shows the father, grandfather, brothers, sons and grandsons.
+
+- The game only stores the father. Brothers are players with the same father, and a grandfather is the father's father.
+- **Father** and **Grandfather** open a list of the league's retired players, where you can search, remove the tie, or create a father who isn't in the game.
+- **Add a brother** gives both players the same father. If neither has one, the editor asks for a name and adds him to the retired players. That's how you make Quinn, Jack and Luke Hughes brothers.
+- The game's profile page shows the father and the grandfather, but has no line for brothers.
 
 ## Good to know
 

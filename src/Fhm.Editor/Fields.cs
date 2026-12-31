@@ -93,6 +93,21 @@ public sealed class InfoField(string label, Func<string> get) : Field(label)
     public string Value => get();
 }
 
+/// <summary>A value that is chosen in a window of its own; the button shows what it is now.</summary>
+public sealed class PickField(string label, Func<string> get, Action pick) : Field(label), System.Windows.Input.ICommand
+{
+    public string Value => get();
+    public string Spoken => $"{Label}: {get()}";
+    public event EventHandler? CanExecuteChanged { add { } remove { } }
+    public bool CanExecute(object? parameter) => true;
+    public void Execute(object? parameter)
+    {
+        try { pick(); }
+        catch (InvalidOperationException e) { System.Windows.MessageBox.Show(e.Message, Label, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning); }
+        Changed?.Invoke();
+    }
+}
+
 /// <summary>A button that does something to the record as a whole.</summary>
 public sealed class ActionField(string label, Action run, Func<bool> enabled) : Field(label), System.Windows.Input.ICommand
 {

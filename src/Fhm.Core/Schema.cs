@@ -47,6 +47,8 @@ public sealed class FileSchema
 
     private static readonly Lazy<Dictionary<string, FileSchema>> All = new(Load);
     public static FileSchema For(string name) => All.Value[name];
+    /// <summary>The same layout in another file.</summary>
+    public FileSchema In(string name) => new() { FileName = name + ".dat", Version = Version, Fields = Fields, HasTail = HasTail };
 
     private static Dictionary<string, FileSchema> Load()
     {
