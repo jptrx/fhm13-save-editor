@@ -43,7 +43,7 @@ public sealed class Lookup
     {
         Save = save;
         _players = save.Players;
-        PlayerSlots = _players.Slots("18", "1c", "year", "month", "day", "68", "80", "38", "4f", "670", "678", "4e");
+        PlayerSlots = _players.Slots("18", "1c", "year", "month", "day", "68", "80", "38", "4f", "670", "678", "862");
         LeagueNames = new string[save.Leagues.Count];
         for (int i = 0; i < LeagueNames.Length; i++) LeagueNames[i] = save.Leagues.Get(i).Text("str1") ?? "";
         TeamNames = new string[save.Teams.Count];
@@ -79,6 +79,7 @@ public sealed class PlayerRow : Row
     public double Ability { get; private set; }
     public double Potential { get; private set; }
     public bool Retired { get; private set; }
+    public bool KeptHome { get; private set; }
 
     public override void Load()
     {
@@ -99,6 +100,7 @@ public sealed class PlayerRow : Row
         Position = pos >= 0 && pos < 6 ? PlayerEdit.Positions[pos] : "";
         Retired = d[at[8]] != 0;
         (Ability, Potential) = (F64(d, at[9]), F64(d, at[10]));
+        KeptHome = d[at[11]] == 0;
         Edited = f.IsEdited(Index);
     }
 }

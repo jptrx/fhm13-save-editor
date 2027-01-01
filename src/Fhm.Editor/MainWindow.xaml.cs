@@ -15,7 +15,7 @@ public partial class MainWindow : Window
 {
     private sealed record FolderItem(string Path) { public override string ToString() => System.IO.Path.GetFileNameWithoutExtension(Path); }
 
-    private const string AllLeagues = "All leagues", NoTeam = "Free agents", AnyPosition = "Any position";
+    private const string AllLeagues = "All leagues", NoTeam = "Free agents", KeptHome = "No call-ups", AnyPosition = "Any position";
     private readonly string _root, _backups;
     private readonly DispatcherTimer _search = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer _gameCheck = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -85,7 +85,7 @@ public partial class MainWindow : Window
             _stale.Clear();
             foreach (var (file, k) in new[] { (save.Players, 0), (save.Teams, 1), (save.Staff, 2) }) file.Changed += i => Touched(save, k, i);
             _busy = true;
-            LeagueFilter.ItemsSource = new[] { AllLeagues, NoTeam }.Concat(((List<LeagueRow>)rows[3]).Where(l => l.Teams > 0 && l.Name != "").Select(l => l.Name).Distinct()).ToList();
+            LeagueFilter.ItemsSource = new[] { AllLeagues, NoTeam, KeptHome }.Concat(((List<LeagueRow>)rows[3]).Where(l => l.Teams > 0 && l.Name != "").Select(l => l.Name).Distinct()).ToList();
             LeagueFilter.SelectedIndex = 0;
             SearchBox.Text = "";
             _busy = false;
@@ -153,12 +153,13 @@ public partial class MainWindow : Window
     {
         if (_save is null) return;
         string[] words = SearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        string? league = LeagueFilter.SelectedIndex > 0 ? (string)LeagueFilter.SelectedItem is var l && l == NoTeam ? "" : l : null, pos = PositionFilter.SelectedIndex > 0 ? (string)PositionFilter.SelectedItem : null;
+        bool keptHome = LeagueFilter.SelectedItem as string == KeptHome && Tabs.SelectedIndex == 0;
+        string? league = LeagueFilter.SelectedIndex > 0 && LeagueFilter.SelectedItem as string != KeptHome ? (string)LeagueFilter.SelectedItem is var l && l == NoTeam ? "" : l : null, pos = PositionFilter.SelectedIndex > 0 ? (string)PositionFilter.SelectedItem : null;
         bool retired = RetiredBox.IsChecked == true;
         bool Match(string a, string b = "", string c = "") => words.All(w => a.Contains(w, StringComparison.CurrentCultureIgnoreCase) || b.Contains(w, StringComparison.CurrentCultureIgnoreCase) || c.Contains(w, StringComparison.CurrentCultureIgnoreCase));
         CollectionViewSource.GetDefaultView(_rows[Tabs.SelectedIndex]).Filter = o => o switch
         {
-            PlayerRow p => (retired || !p.Retired) && (league is null || p.League == league) && Match(p.Name, p.Team) &&
+            PlayerRow p => (retired || !p.Retired) && (!keptHome || p.KeptHome) && (league is null || p.League == league) && Match(p.Name, p.Team) &&
                 (pos is null || p.Position == pos || (pos == "Forwards" && p.Position is "LW" or "C" or "RW" && pos == "Forwards") || (pos == "Defence" && p.Position is "LD" or "RD" && pos == "Defence")),
             TeamRow t => t.Name != "" && (league is null || t.League == league) && Match(t.Name, t.Abbreviation, t.League),
             StaffRow s => (retired || !s.Retired) && (league is null || s.League == league) && Match(s.Name, s.Team, s.Job),

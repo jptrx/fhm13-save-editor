@@ -69,6 +69,7 @@ public static class Pages
                 new NumberField("Preferred number", () => Get("702"), v => p.Set("702", v), 0, 99),
                 Rating("Reputation (0-100)", () => Get("638"), v => p.Set("638", v), 100)),
             Details.Health(x, p), .. Details.Suspensions(x, p) is { } banned ? new[] { banned } : [],
+            .. p.IsRetired ? [] : new[] { Details.NationalTeams(p) },
             positions, PlayingRole(x, p, goalie), SpecialAbilities(p), Details.Languages(p), Details.Preferences(x, p), G("Injury proneness (lower is better)", Injury), Details.Career(x, p)]);
 
         return [skills, profile, new FieldPage("Personality", G("Personality and development", Hidden)), Contract(x, p)];

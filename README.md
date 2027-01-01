@@ -17,7 +17,7 @@ To restore a backup, close the league in the game and copy the backed-up files i
 
 ## What can be edited
 
-- **Players:** ratings, potential, positions, player template, name, nickname, birth date, hometown, nationality, languages, family, height, weight, shooting side, jersey and preferred number, reputation, injury proneness, personality, favourite and disliked team, junior preference, special abilities, injuries, suspensions, retirement
+- **Players:** ratings, potential, positions, player template, name, nickname, birth date, hometown, nationality, languages, family, height, weight, shooting side, jersey and preferred number, reputation, injury proneness, personality, favourite and disliked team, junior preference, special abilities, injuries, suspensions, national team call-ups, retirement
 - **Contracts:** years, salary, cap hit, no-trade and no-movement clauses, entry-level contracts, league rights
 - **Rosters:** move players between teams, send them to a farm team or call them up, sign free agents, release players with or without a buyout, release or retire a whole team
 - **Teams:** names, colours, market size, fan loyalty, media, finances, lines, special teams, captains, tactics, rivals, retired numbers, farm teams, college details
@@ -104,6 +104,15 @@ A player's **Profile** page has all three.
 - Choose an injury, then set the day it happened and the days left. **Heal injury** takes it away.
 - A suspension is a number of games in the player's current league.
 - **Retire player** ends the contract without a buyout. **Bring back as a free agent** undoes a retirement, also one from the game.
+
+## National teams
+
+To keep a player out of national teams, untick **National teams can pick the player** on the player's **Profile** page. **Teams > Details** has buttons that do it for the whole team, and lets them back in. **No call-ups** in the league filter above the player list shows everybody who is kept out.
+
+- The game checks this when it picks the squads, so set it before that. A player who is already in a squad stays there.
+- The player isn't asked and there's no news about it: the team is simply picked without them.
+- Turn it back on before a contract ends. Some clubs run by the computer may overlook a free agent who has it off.
+- Use it for a few players, not for a whole country. The game cancels a World Championship if too few countries can put a team together.
 
 ## League rights
 

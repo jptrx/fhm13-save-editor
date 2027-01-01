@@ -78,6 +78,11 @@ public static class Details
             new InfoField("", () => $"Games in {string.Join(" and ", leagues.Distinct().Select(x.League))} the player has to sit out.")]);
     }
 
+    public static FieldGroup NationalTeams(PlayerEdit p) => new("National teams",
+        new CheckField("National teams can pick the player", () => p.NationalTeams, v => p.NationalTeams = v) { Hint = "rebuild" },
+        new InfoField("", () => p.NationalTeams ? "Untick this to keep the player out of international tournaments."
+            : Roster.IsFreeAgent(p) ? "Some clubs run by the computer may overlook a free agent who has this off." : "A player who is already in a squad stays there until that tournament is over."));
+
     public static FieldGroup? Rights(Lookup x, PlayerEdit p)
     {
         if (p.IsRetired) return null;
@@ -225,6 +230,10 @@ public static class Details
                 groups.Add(new("College",
                     new NumberField("Academics (0-5)", () => r.Number("6e1"), v => Set("6e1", v), 0, 5) { Slider = true }, new NumberField("Tuition (0-5)", () => r.Number("6e2"), v => Set("6e2", v), 0, 5) { Slider = true },
                     new NumberField("Scholarships", () => r.Number("6e3"), v => Set("6e3", v), 0, 99)));
+            groups.Add(new("National teams",
+                new InfoField("", () => { var (yes, no) = t.NationalTeams; return $"{yes} of {yes + no} players can be picked. Players under contract at farm teams are included."; }),
+                new ActionField("Keep all players out", () => t.AllowNationalTeams(false), () => true) { Hint = "rebuild" },
+                new ActionField("Let all players be picked", () => t.AllowNationalTeams(true), () => true) { Hint = "rebuild" }));
             groups.Add(new("All players",
                 new InfoField("", () => $"{t.Contracted} players are under contract, farm teams included. No buyouts are charged. Players in open offers are left alone. To undo it, reopen the league without saving."),
                 new ActionField("Release all players…", () => { if (Sure("Release all players", $"Release all {t.Contracted} players of {x.Team(team)}?")) t.ReleaseAll(); }, () => t.Contracted > 0) { Hint = "rebuild" },

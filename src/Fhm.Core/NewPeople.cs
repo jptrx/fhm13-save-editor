@@ -26,6 +26,7 @@ public static class NewPeople
 
         r.Set("5c", save.Players.Count);
         r.Set("90", save.Side.NextPlayerId + save.Players.AddedCount);
+        r.Set("862", 1);           // national teams may pick them
         r.Set("6a8", -1);          // no photo
         r.SetText("str1", "");     // not a player from the game's own database
         Identity(save, r, save.Players, first, last, nation, born);

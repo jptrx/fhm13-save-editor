@@ -99,6 +99,14 @@ public sealed class TeamDetails(SaveGame save, int team, Record r)
         return back;
     }
 
+    // ---- national teams ----
+
+    /// <summary>The team's players and everybody else the club has under contract, farm teams included.</summary>
+    private IEnumerable<PlayerEdit> Squad() => save.Roster.PlayersOf(team).Union(save.Roster.OwnedBy(team)).ToList().Select(i => new PlayerEdit(save, i)).Where(p => !p.IsRetired);
+    /// <summary>The players national teams may pick, and those they may not.</summary>
+    public (int Yes, int No) NationalTeams => Squad().Select(p => p.NationalTeams).ToList() is var all ? (all.Count(y => y), all.Count(y => !y)) : default;
+    public void AllowNationalTeams(bool yes) { foreach (var p in Squad()) if (p.NationalTeams != yes) p.NationalTeams = yes; }
+
     // ---- everybody at once ----
 
     /// <summary>Everybody the club has under contract who isn't part of an open offer.</summary>

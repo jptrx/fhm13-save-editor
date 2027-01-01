@@ -116,6 +116,9 @@ public sealed partial class PlayerEdit
 
     public bool IsRetired => Rec.Flag("4f");
 
+    /// <summary>Whether national teams may pick the player. The game looks at this for every tournament; players already in a squad stay there.</summary>
+    public bool NationalTeams { get => Rec.Flag("862"); set => Set("862", value ? 1 : 0); }
+
     /// <summary>Ends the player's career. A contract ends first, without a buyout.</summary>
     public void Retire()
     {
