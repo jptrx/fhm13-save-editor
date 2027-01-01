@@ -430,24 +430,65 @@ public static class Pages
         var r = save.Leagues.Get(row.Index);
         Field Text(string label, string f) => new TextField(label, () => r.Text(f) ?? "", v => { r.SetText(f, v); save.Leagues.Put(row.Index, r); }, 60);
         var groups = new List<FieldGroup> { new("Names", Text("League name", "str1"), Text("Abbreviation", "str2"), Text("Trophy", "str3")) };
-        if (row.RulesIndex >= 0 && save.Rules.Get(row.RulesIndex) is var rules && rules.Int("1ec") > 0)
+        if (row.RulesIndex < 0) { groups.Add(new("Rules", new InfoField("", () => "The rules of this league can't be edited."))); return [new FieldPage("League", [.. groups])]; }
+
+        var rules = new LeagueRules(save, row.Index, r);
+        NumberField Number(string label, string f, int min, int max) => new(label, () => rules[f], v => rules[f] = v, min, max);
+        CheckField Check(string label, string f) => new(label, () => rules.Is(f), v => rules.Turn(f, v));
+        NumberField Style(string label, Func<double> get, Action<double> set, double min, double max) => new(label, () => Math.Round(get(), 2), set, min, max) { Decimals = 2 };
+        FieldGroup Note(string more) => new("Good to know", new InfoField("", () => "The game itself lets you change these only on 1 July, between two seasons, and that is the safest time to do it here too. " + more));
+
+        if (rules.HasStyle)
+            groups.Add(new("Style of play and media",
+                Style("Goals per game", () => rules.Goals, v => rules.Goals = v, 1, 20),
+                Style("Assists per goal", () => rules.Assists, v => rules.Assists = v, 0, 99),
+                Style("Penalties per game", () => rules.Penalties, v => rules.Penalties = v, 0, 20),
+                Style("Fights per game", () => rules.Fights, v => rules.Fights = v, 0, 10),
+                new NumberField("Trade frequency", () => rules.Setting("f4"), v => rules.Set("f4", v), 0, 100) { Slider = true },
+                new NumberField("National TV deal", () => rules.Setting("2a8"), v => rules.Set("2a8", v), 0, 999_999_999) { Money = true }));
+        groups.Add(rules.HasCap
+            ? new("Salary cap (USD)",
+                new NumberField("Salary cap", () => rules.Cap, v => rules.Cap = v, rules.SmallestCap, 2_000_000_000) { Money = true },
+                new NumberField("Salary floor", () => rules.Floor, v => rules.Floor = v, 0, 2_000_000_000) { Money = true })
+            : new("Salary cap", new InfoField("", () => "This league has no salary cap.")));
+
+        var roster = new List<FieldGroup>
         {
-            void SetCap(double v)
-            {
-                double old = rules.Number("1ec");
-                rules.Set("1ec", v); save.Rules.Put(row.RulesIndex, rules);
-                // Each team also stores the cap it works under.
-                for (int i = 0; i < save.Teams.Count; i++)
-                {
-                    var t = save.Teams.Get(i);
-                    if (t.Int("824") == row.Index && t.Number("4dc") == old) { t.Set("4dc", v); save.Teams.Put(i, t); }
-                }
-            }
-            groups.Add(new("Salary cap (USD)",
-                new NumberField("Salary cap", () => rules.Number("1ec"), SetCap, 1, 2_000_000_000) { Money = true },
-                new NumberField("Salary floor", () => Math.Max(0, rules.Number("1f0")), v => { rules.Set("1f0", v); save.Rules.Put(row.RulesIndex, rules); }, 0, 2_000_000_000) { Money = true }));
-        }
-        else groups.Add(new("Salary cap", new InfoField("", () => "This league has no salary cap.")));
-        return [new FieldPage("League", [.. groups])];
+            Note("Teams that go over a tighter limit have to get under it themselves; the editor tells you about them when you save. 99 means no limit."),
+            new("Roster",
+                Number("Active roster", "1fa", rules.SmallestRoster, 99), Number("Most contracts", "1fc", 35, 99), Number("Protected list", "202", 35, 999),
+                new NumberField("Foreign players", () => rules.ForeignPlayers, v => rules.ForeignPlayers = (int)v, 0, 99), Number("In foreign teams", "v8", 0, 99),
+                Number("Injured reserve days", "20c", 5, 14)),
+            new("Age and experience",
+                Number("Youngest age", "244", 0, 99), Number("Oldest age", "240", 0, 99), Number("Overage players", "c", 0, 99),
+                Number("Veterans", "2c", 0, 99), Number("Veteran after games", "2e", 0, 999), Style("In leagues rated over", () => rules["30"], v => rules["30"] = v, 0, 1)),
+        };
+        var (first, last) = rules.Season;
+        List<Field> moves = [Check("Trades", "20"), new CheckField("Trade deadline", () => rules.HasTradeDeadline, v => rules.HasTradeDeadline = v) { Hint = "rebuild" }];
+        if (rules.HasTradeDeadline) moves.Add(new DateField("Last trading day", () => rules.TradeDeadline, d => rules.TradeDeadline = d, first, last));
+        moves.AddRange([Check("Transfers", "22"), Check("Transfers inside the league", "21"), new CheckField("Transfer deadline", () => rules.HasTransferDeadline, v => rules.HasTransferDeadline = v) { Hint = "rebuild" }]);
+        if (rules.HasTransferDeadline) moves.Add(new DateField("Last transfer day", () => rules.TransferDeadline, d => rules.TransferDeadline = d, first, last));
+        if (rules.Is("1b2")) moves.AddRange([Check("Waivers", "211"), Number("Waiver days", "1a4", 0, 99)]);
+        roster.Add(new("Trades and transfers", [.. moves]));
+        List<Field> contracts = [Check("Free agents", "182"), Check("Restricted free agents", "183"), Check("Buyouts during the season", "38"), new CheckField("Entry-level contracts", () => rules.Is("15c"), v => rules.Turn("15c", v)) { Hint = "rebuild" }];
+        if (rules.Is("15c")) contracts.Add(new NumberField("Entry-level limit", () => Math.Max(0, rules["160"]), v => rules["160"] = v, 0, 100_000_000) { Money = true });
+        roster.Add(new("Contracts", [.. contracts]));
+        if (LeagueRules.Compensation.Any(f => rules.Setting(f) > 0))
+            roster.Add(new("RFA compensation (USD)", [.. LeagueRules.Compensation.Select((f, i) => new NumberField($"Salary step {i + 1}", () => rules.Setting(f), v => rules.Set(f, v), 0, 100_000_000) { Money = true })]));
+
+        return
+        [
+            new FieldPage("League", [.. groups]),
+            new FieldPage("Roster rules", [.. roster]),
+            new FieldPage("Game rules",
+            [
+                Note("New points may not match the games that have already been played this season."),
+                new("Points", Number("Win", "1c8", 1, 3), Number("Overtime win", "1cc", 1, 3), Number("Shootout win", "1d0", 1, 3),
+                    Number("Overtime loss", "1d4", 0, 3), Number("Shootout loss", "1d8", 0, 3), Number("Tie", "1dc", 0, 3)),
+                new("Regular season", Number("Minutes in a period", "1c6", 5, 20), Number("Skaters in overtime", "1be", 3, 5), Number("Minutes of overtime", "1c0", 0, 20),
+                    Number("Shootout rounds", "1c2", 0, 5), Check("Overtime ends with a goal", "1c4"), Check("Games can end in a tie after overtime", "v6"), Number("Fights before a ban", "v9", 0, 30)),
+                new("Playoffs", Number("Skaters in overtime", "1e0", 3, 5), Number("Minutes of overtime", "1e2", 5, 20)),
+            ]),
+        ];
     }
 }

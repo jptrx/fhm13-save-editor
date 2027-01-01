@@ -41,13 +41,13 @@ public sealed class TeamStatus
         var owned = players.Where(p => p.Int("864") == team && p.Int("868") == team && !p.Flag("73a") && PlayerEdit.ActiveContract(p) is not null).ToList();
 
         double cap = Math.Max(0, rules.Number("1ec")), floor = Math.Max(0, rules.Number("1f0")), payroll = 0;
-        double buried = Math.Max(0, rules.Number("14")) + Math.Max(0, rules.Number("1c"));   // what may be hidden on the farm team
+        int oldest = (save.Today.Month >= 7 ? save.Today.Year : save.Today.Year - 1) - 22;
         foreach (var p in owned)
         {
             var c = PlayerEdit.ActiveContract(p)!;
             int year = p.Int(c["6a"]) * 2;
             var slots = PlayerEdit.SalarySlots(c);
-            if (cap > 0) payroll += p.Int("80") == team ? p.Number(c["20"]) : Math.Max(0, p.Number(c["20"]) - buried);
+            if (cap > 0) payroll += p.Flag("4f") || p.Int("86c") == 3 ? 0 : CapHit(rules, p, c, p.Int("80") == team, oldest);
             else if (year < slots.Length) payroll += Math.Max(0, p.Number(slots[year]["v1"]));
         }
         if (t.Root["list27"].Items is [var now, ..]) payroll += t.Number(now["10"]);
@@ -62,9 +62,14 @@ public sealed class TeamStatus
         if (most is > 0 and < NoLimit) checks.Add(new("Contracts", $"Contracts: {signed} of {most}" + (signed > most ? $" - {signed - most} too many" : ""), Math.Max(0, signed - most), cap > 0));   // the game lets teams in small leagues go over
         if (cap > 0)
         {
-            double allowed = season ? cap : cap * 1.1;   // the game stretches the cap by 10% outside the season
-            string room = payroll > allowed ? $"{payroll - allowed:N0} over" : payroll > cap ? $"{payroll - cap:N0} over the season's cap, allowed until the season starts" : $"{cap - payroll:N0} left";
-            checks.Add(new("Salary cap", $"Salary cap: {payroll:N0} of {cap:N0} - {room}", Math.Max(0, payroll - allowed), true));
+            // In the season a team may also use the cap space it saved up earlier in it; the team's own cap has that included. Outside the season the game
+            // stretches the cap by 10%, except during the playoffs of some leagues. Players on long-term injured reserve add the lowest salary each.
+            double allowed = season ? Math.Max(1, t.Number("4dc")) : l.Int("668") == 1 && rules.Flag("1b4") ? cap : cap * 1.1;
+            allowed += Math.Max(0, rules.Number("14")) * players.Count(p => p.Int("80") == team && p.Int("86c") == 4);
+            string text;
+            if (season) text = $"Salary cap: {payroll:N0} of {allowed:N0} - " + (payroll > allowed ? $"{payroll - allowed:N0} over" : $"{allowed - payroll:N0} left") + (allowed != cap ? $" ({cap:N0} adjusted by the team's spending this season)" : "");
+            else text = $"Salary cap: {payroll:N0} of {cap:N0} - " + (payroll > allowed ? $"{payroll - allowed:N0} over" : payroll > cap ? $"{payroll - cap:N0} over the season's cap, allowed until the season starts" : $"{cap - payroll:N0} left");
+            checks.Add(new("Salary cap", text, Math.Max(0, payroll - allowed), true));
             if (floor > 0) checks.Add(new("Salary floor", $"Salary floor: {floor:N0}" + (payroll < floor ? $" - {floor - payroll:N0} short" : " - met"), Math.Max(0, floor - payroll), season));
         }
         else checks.Add(new("Salary cap", $"No salary cap. Salaries this season: {payroll:N0} of a {t.Number("874"):N0} budget", 0, false));
@@ -75,6 +80,26 @@ public sealed class TeamStatus
             checks.Add(new("Foreign players", $"Foreign players: {have} of {foreign}" + (have > foreign ? $" - {have - foreign} too many" : ""), Math.Max(0, have - foreign), season));
         }
         return new TeamStatus(team) { Active = active.Count, Contracts = signed, Payroll = payroll, Cap = cap, Checks = checks };
+    }
+
+    /// <summary>What a contract counts against the cap.</summary>
+    /// <param name="bornBy">Some leagues don't count younger players: those who were born after this year.</param>
+    private static double CapHit(Record rules, Record p, Group contract, bool here, int bornBy)
+    {
+        bool yearly = rules.Int("1ac") == 1;
+        if (yearly && p.Int("year") > bornBy) return 0;
+        double hit = p.Number(contract["20"]);
+        if (hit <= 0)
+        {
+            // Outside the NHL contracts have no cap hit of their own. This season's salary counts in some leagues, and the average of all the years in the others.
+            var years = PlayerEdit.SalarySlots(contract).Where((_, i) => i % 2 == 0).Select(y => p.Number(y["v1"])).ToList();
+            int year = p.Int(contract["6a"]);
+            hit = yearly ? year < years.Count ? years[year] : 0 : years.Where(y => y > -1).DefaultIfEmpty(0).Average();
+        }
+        if (here) return Math.Max(0, hit);
+        // On a farm team only the part over a limit counts, or nothing in leagues without such a limit.
+        double hidden = rules.Number("1c");
+        return hidden > 0 ? Math.Max(0, hit - hidden - Math.Max(0, rules.Number("14"))) : 0;
     }
 
     private static IEnumerable<Record> Players(SaveGame save, int team, bool original)

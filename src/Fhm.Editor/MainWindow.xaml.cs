@@ -330,18 +330,7 @@ public partial class MainWindow : Window
             case TalkRow: _save!.Players.Revert(row.Index); break;
             case LeagueRow l:
                 _save!.Leagues.Revert(row.Index);
-                if (l.RulesIndex >= 0 && _save.Rules.IsEdited(l.RulesIndex))
-                {
-                    double edited = _save.Rules.Get(l.RulesIndex).Number("1ec");
-                    _save.Rules.Revert(l.RulesIndex);
-                    double cap = _save.Rules.Get(l.RulesIndex).Number("1ec");
-                    if (cap != edited)
-                        for (int i = 0; i < _save.Teams.Count; i++)
-                        {
-                            var t = _save.Teams.Get(i);
-                            if (t.Int("824") == row.Index && t.Number("4dc") == edited) { t.Set("4dc", cap); _save.Teams.Put(i, t); }
-                        }
-                }
+                if (l.RulesIndex >= 0 && _save.Rules.IsEdited(l.RulesIndex)) { _save.Rules.Revert(l.RulesIndex); LeagueRules.ShareCap(_save, row.Index); }
                 break;
         }
         AfterBulkChange(row);

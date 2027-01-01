@@ -23,7 +23,7 @@ To restore a backup, close the league in the game and copy the backed-up files i
 - **Teams:** names, colours, market size, fan loyalty, media, finances, lines, special teams, captains, tactics, rivals, retired numbers, farm teams, college details
 - **Arenas:** name, city, seats, boxes, quality, ice size, average attendance
 - **Staff:** name, nickname, birth date, hometown, nationality, where they are based, reputation, job, team, salary, contract length, playing style, favourite tactics, coaching, management and scouting ratings, retirement
-- **Leagues:** names, trophy, salary cap and floor
+- **Leagues:** names, trophy, salary cap and floor, style of play, roster limits, trades and transfers, contracts, points, overtime and shootouts
 - **Offers:** accept, change or decline open trades and transfers, and settle your own contract offers
 - **New people:** create players and staff
 
@@ -47,7 +47,19 @@ Open a player's **Team and contract** page, pick a league and a team, and press 
 
 ## League rules
 
-The editor shows roster size, contracts, salary cap and floor, and foreign players against the league's limits, before and after a move. If your changes break a limit, it says so when you save and asks whether to go on. Outside the regular season, roster size isn't enforced and the cap is 10% higher, as in the game.
+The editor shows roster size, contracts, salary cap and floor, and foreign players against the league's limits, before and after a move. If your changes break a limit, it says so when you save and asks whether to go on.
+
+- Outside the regular season, roster size isn't enforced and the cap is 10% higher, as in the game.
+- During the season, each team's own cap is used. It starts from the league's cap and changes with the team's spending, so a team that saved money early can spend more later.
+
+A league's **Roster rules** and **Game rules** pages change the rules themselves.
+
+- The game itself lets you change these only on 1 July, between two seasons. That's the safest time to do it here too.
+- Rules that depend on each other are kept in line, as in the game: a bigger active roster also raises the contract limit and the protected list if they would be too low.
+- **Trade deadline** and **Transfer deadline** also move in the game's calendar. The date has to be in the season that is on.
+- A new salary cap moves every team's own cap by the same amount. Adding a cap to a league without one, or removing it, isn't possible here.
+- 99 means no limit for rosters, contracts, ages, foreign players and veterans.
+- Schedules, playoff formats, draft settings and the number of teams can't be changed.
 
 ## Points and finances
 

@@ -72,6 +72,7 @@ public sealed class SaveGame
         _retired = new(() => DatFile.Load(retired, Players.Schema.In("retired")));
         _family = new(() => new Family(this));
         Names = new NamesFile(Stamp("names.dat"));
+        Open("league_event");   // edited when a deadline moves; read here so that an unknown layout is noticed before any edits
         var nations = Open("nations");
         Nations = [.. Enumerable.Range(0, nations.Count).Select(i => nations.Get(i).Text("str1") ?? "")];
         Continents = [.. Enumerable.Range(0, nations.Count).Select(i => nations.Get(i).Int("9c"))];
@@ -174,6 +175,8 @@ public sealed class SaveGame
     {
         var l = Files.Where(f => f.IsDirty).Select(f => new PendingFile(f.Schema.FileName, f.WriteTo, t => DatFile.Load(t, f.Schema))).ToList();
         if (Names.IsDirty) l.Add(new("names.dat", Names.WriteTo, t => _ = new NamesFile(t)));
+        if (LeagueRules.Calendar(this, () => DatFile.Load(System.IO.Path.Combine(Folder, "league_event.dat"), FileSchema.For("league_event"))) is { } calendar)
+            l.Add(new("league_event.dat", calendar.WriteTo, t => DatFile.Load(t, calendar.Schema)));
         l.AddRange(Side.Pending(Players.AddedCount, Staff.AddedCount).Select(f => new PendingFile(f.File, f.Write, t => _ = new FileInfo(t).Length > 8 ? 0 : throw new SaveFormatException($"{f.File} could not be written."))));
         return l;
     }

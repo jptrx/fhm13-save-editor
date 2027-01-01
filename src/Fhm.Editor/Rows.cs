@@ -192,8 +192,7 @@ public sealed class LeagueRow : Row
     public LeagueRow(Lookup x, int index) : base(index)
     {
         _x = x;
-        int id = x.Save.Leagues.Get(index).Int("63a");
-        RulesIndex = id < x.Save.Rules.Count && x.Save.Rules.Get(id).Int("1b8") == id ? id : -1;
+        RulesIndex = LeagueRules.Find(x.Save, x.Save.Leagues.Get(index));
         Load();
     }
     public string Abbreviation { get; private set; } = "";
