@@ -152,8 +152,21 @@ public sealed class Record
         Splice(item.Offset, item.End, []);
     }
 
+    /// <summary>The bytes of a list's items, to rearrange and pass to <see cref="SetItems"/>.</summary>
+    public List<byte[]> ItemBytes(Val list) => [.. list.Items.Select(i => Data[i.Offset..i.End])];
+    public void SetItems(Val list, IReadOnlyList<byte[]> items)
+    {
+        int end = list.Items.Length == 0 ? list.Offset + 4 : list.Items[^1].End;
+        _ = Count(list);
+        BinaryPrimitives.WriteInt32BigEndian(Data.AsSpan(list.Offset), items.Count);
+        Splice(list.Offset + 4, end, [.. items.SelectMany(b => b)]);
+    }
+
     private int Count(Val list) => list.Node.Kind == NodeKind.List ? BinaryPrimitives.ReadInt32BigEndian(Data.AsSpan(list.Offset))
         : throw new InvalidOperationException($"'{list.Node.Name}' is not a list.");
+
+    /// <summary>Goes back to an earlier <see cref="Data"/>.</summary>
+    internal void Restore(byte[] data) { Data = data; Parse(); }
 
     private void Splice(int from, int to, ReadOnlySpan<byte> with)
     {

@@ -52,6 +52,8 @@ public sealed class ChoiceField(string label, IReadOnlyList<string> options, Fun
     /// <summary>Smaller where the choices are long, such as names.</summary>
     public System.Windows.GridLength LabelWidth { get; private set; } = new(140);
     public ChoiceField Wide() { LabelWidth = new(98); return this; }
+    /// <summary>The choices take the whole width; the group's title says what they are.</summary>
+    public ChoiceField Full() { LabelWidth = new(0); return this; }
     public int Index
     {
         get => !_blank && get() is var i && i >= 0 && i < options.Count ? i : -1;

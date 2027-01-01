@@ -24,6 +24,7 @@ To restore a backup, close the league in the game and copy the backed-up files i
 - **Arenas:** name, city, seats, boxes, quality, ice size, average attendance
 - **Staff:** name, nickname, birth date, hometown, nationality, where they are based, reputation, job, team, salary, contract length, playing style, favourite tactics, coaching, management and scouting ratings, retirement
 - **Leagues:** names, trophy, salary cap and floor, style of play, roster limits, trades and transfers, contracts, points, overtime and shootouts
+- **Experimental (off until you turn it on):** drafts, playoffs, schedule settings, conferences and divisions, promotion and relegation, turning a salary cap on or off
 - **Offers:** accept, change or decline open trades and transfers, and settle your own contract offers
 - **New people:** create players and staff
 
@@ -57,9 +58,23 @@ A league's **Roster rules** and **Game rules** pages change the rules themselves
 - The game itself lets you change these only on 1 July, between two seasons. That's the safest time to do it here too.
 - Rules that depend on each other are kept in line, as in the game: a bigger active roster also raises the contract limit and the protected list if they would be too low.
 - **Trade deadline** and **Transfer deadline** also move in the game's calendar. The date has to be in the season that is on.
-- A new salary cap moves every team's own cap by the same amount. Adding a cap to a league without one, or removing it, isn't possible here.
+- A new salary cap moves every team's own cap by the same amount.
 - 99 means no limit for rosters, contracts, ages, foreign players and veterans.
-- Schedules, playoff formats, draft settings and the number of teams can't be changed.
+
+## Experimental features
+
+Turn these on with **Options > Enable experimental features**. They add pages to the leagues that are played.
+
+**Caution: they can break your save if you use them on any other day than 1 July**, when the game changes seasons. Use **Save as new league** and try the copy in the game first. On any other day than 30 June or 1 July the editor asks before it writes over your save.
+
+- **Salary cap in use** (League page) gives a league a cap or takes it away. A new cap starts from what the most expensive team pays, so nobody is over it at first.
+- **Drafts:** rounds, ages, which picks can be traded, and whether the order turns around every round. Teams get their own picks in new rounds for the coming years, and lose the picks in rounds that are taken away.
+- **Playoffs:** the format, and for each round its name, length and rest days. The list has the game's own formats that the league has enough teams for. The playoffs have to be over by 22 June, or the game would move the whole season. They can't be changed from their first day until 1 July.
+- **Schedule:** games per team, games between conferences and divisions, and the first day. These are for the next schedule. The game makes it when it gets past 30 June, so set them before that to have them in the coming season. On 1 July the new schedule is already there, and a change made then is for the season after it.
+  - Many leagues have ready-made schedules in the game. Those are used as long as the number of games and the divisions fit, and then only **Games per team** makes a difference.
+- **Structure:** names of conferences and divisions, which division a team plays in, and how many teams move between a league and the one under it. In leagues where a qualification series decides who moves, that stays as it is.
+
+Not possible: adding new teams, moving a single team to another league, adding or removing divisions, and changing the games that are already on the calendar.
 
 ## Points and finances
 

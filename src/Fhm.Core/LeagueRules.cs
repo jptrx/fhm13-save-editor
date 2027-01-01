@@ -13,6 +13,7 @@ public sealed class LeagueRules
 
     private readonly SaveGame _save;
     private readonly int _league, _id;
+    public int Index => _league;
     public Record Rules { get; }
     public Record League { get; }
 
@@ -84,22 +85,42 @@ public sealed class LeagueRules
     }
     public double Floor { get => Math.Max(0, Rules.Number("1f0")); set => this["1f0"] = Math.Min(value, Cap); }
 
+    /// <summary>Experimental: gives a league that has none a salary cap that every team is under now, or takes the cap and the floor away.</summary>
+    public void TurnCap(bool on)
+    {
+        if (on == HasCap) return;
+        if (!on) { Rules.Set("1f0", 0); this["1ec"] = 0; ShareCap(_save, _league); return; }
+        double was = Original.Number("1ec"), floor = Original.Number("1f0");
+        if (was <= 0)
+        {
+            this["1ec"] = int.MaxValue;   // some contracts count towards the payroll only where there's a cap
+            was = Enumerable.Range(0, _save.Teams.Count).Where(t => _save.Teams.Get(t).Int("824") == _league).Max(t => TeamStatus.Of(_save, t)?.Payroll ?? 0);
+            (was, floor) = (Math.Max(Math.Ceiling(was / 10_000) * 10_000, SmallestCap), 0);
+        }
+        Cap = was;
+        Floor = floor;
+    }
+
+    private Record Original => new(_save.Rules.Original(_id).ToArray(), _save.Rules.Schema);
+
     /// <summary>
     /// Each team stores the cap it works under. It starts from the league's cap, and grows during the season by the space the team leaves unused,
-    /// so the teams' caps move by as much as the league's did.
+    /// so the teams' caps move by as much as the league's did. In a league that just got its first cap, every team starts from it.
     /// </summary>
     public static void ShareCap(SaveGame save, int league, int onlyTeam = -1)
     {
         int id = Find(save, save.Leagues.Get(league));
         if (id < 0) return;
-        double change = save.Rules.Get(id).Number("1ec") - new Record(save.Rules.Original(id).ToArray(), save.Rules.Schema).Number("1ec");
+        double cap = save.Rules.Get(id).Number("1ec"), before = new Record(save.Rules.Original(id).ToArray(), save.Rules.Schema).Number("1ec");
         for (int i = Math.Max(0, onlyTeam); i < (onlyTeam < 0 ? save.Teams.Count : onlyTeam + 1); i++)
         {
             var t = save.Teams.Get(i);
             if (t.Int("824") != league) continue;
             double was = new Record(save.Teams.Original(i).ToArray(), save.Teams.Schema).Number("4dc");
-            if (was <= 0 || t.Number("4dc") == Math.Max(1, was + change)) continue;
-            t.Set("4dc", Math.Max(1, was + change)); save.Teams.Put(i, t);
+            // Teams without a cap keep the number they had; the game doesn't look at it then.
+            double now = cap <= 0 ? was : before <= 0 ? cap : was <= 0 ? was : Math.Max(1, was + cap - before);
+            if (t.Number("4dc") == now) continue;
+            t.Set("4dc", now); save.Teams.Put(i, t);
         }
     }
 

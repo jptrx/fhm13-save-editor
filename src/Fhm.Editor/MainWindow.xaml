@@ -101,6 +101,7 @@
       <TextBlock x:Name="DateText" VerticalAlignment="Center" Margin="16,0,0,0" Opacity="0.75" />
       <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save" Margin="8,0,0,0" Click="OnSave" IsEnabled="False" ToolTip="Overwrite this league. A backup of the original files is made first." />
       <Button x:Name="SaveAsButton" DockPanel.Dock="Right" Content="Save as new league…" Margin="8,0,0,0" Click="OnSaveAs" IsEnabled="False" ToolTip="Leave this league alone and write the edits to a copy." />
+      <Button DockPanel.Dock="Right" Content="Options…" Margin="8,0,0,0" Click="OnOptions" />
       <TextBlock x:Name="DirtyText" DockPanel.Dock="Right" VerticalAlignment="Center" Opacity="0.75" Margin="0,0,8,0" />
     </DockPanel>
     <Border x:Name="GameBanner" DockPanel.Dock="Top" Visibility="Collapsed" CornerRadius="6" Padding="12,8" Margin="0,0,0,10" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">

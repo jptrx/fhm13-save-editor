@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly string _root, _backups;
     private readonly DispatcherTimer _search = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer _gameCheck = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly Options _options;
     private SaveGame? _save;
     private Lookup? _lookup;
     private readonly IList[] _rows = new IList[5];
@@ -27,9 +28,10 @@ public partial class MainWindow : Window
     private PlayerEdit? _player;
     private bool _busy;
 
-    public MainWindow(string? root, string? backups)
+    public MainWindow(string? root, string? backups, Options options)
     {
         InitializeComponent();
+        _options = options;
         _root = root ?? SaveGame.DefaultRoot;
         _backups = backups ?? SaveGame.DefaultBackupRoot;
         PositionFilter.ItemsSource = new[] { AnyPosition, "Forwards", "Defence" }.Concat(PlayerEdit.Positions).ToList();
@@ -201,7 +203,7 @@ public partial class MainWindow : Window
             StaffRow => Pages.Staff(_lookup!, row.Index),
             OfferRow o => Pages.Offer(_lookup!, o),
             TalkRow t => Pages.Talk(_lookup!, t),
-            LeagueRow l => Pages.League(_save!, l),
+            LeagueRow l => Pages.League(_lookup!, l, _options.Experimental),
             _ => throw new InvalidOperationException(),
         };
         bool goalieForm = _player?.Rec.Int("38") == 0;
@@ -331,6 +333,7 @@ public partial class MainWindow : Window
             case LeagueRow l:
                 _save!.Leagues.Revert(row.Index);
                 if (l.RulesIndex >= 0 && _save.Rules.IsEdited(l.RulesIndex)) { _save.Rules.Revert(l.RulesIndex); LeagueRules.ShareCap(_save, row.Index); }
+                LeagueStructure.UndoAll(_save, row.Index);
                 break;
         }
         AfterBulkChange(row);
@@ -371,10 +374,28 @@ public partial class MainWindow : Window
         return MessageBox.Show(this, $"Your changes break these league rules:\n\n{list}\n\nSave anyway?", "League rules", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
+    private bool ConfirmExperimental()
+    {
+        if (Experimental.IsSafeDay(_save!.Today)) return true;
+        var leagues = Enumerable.Range(0, _save.Leagues.Count).Where(i => LeagueStructure.IsEdited(_save, i)).Select(i => _save.Leagues.Get(i).Text("str1")).ToList();
+        return leagues.Count == 0 || MessageBox.Show(this, $"You used experimental features in {string.Join(", ", leagues)}, and this save is on {_save.Today:d MMMM yyyy}.\n\nOn any other day than 1 July they can break the save. “Save as new league” keeps the one you have as it is.\n\nSave anyway?",
+            "Experimental features", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    private void OnOptions(object sender, RoutedEventArgs e)
+    {
+        CommitFocusedBox();
+        var d = new OptionsDialog(_options) { Owner = this };
+        if (d.ShowDialog() != true || d.Experimental == _options.Experimental) return;
+        _options.Experimental = d.Experimental;
+        if (!_options.Store()) MessageBox.Show(this, "The choice is used now, but it couldn't be saved for the next time.", "Options", MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (List.SelectedItem is LeagueRow row) ShowEditor(row, PageTabs.SelectedIndex);
+    }
+
     private async void OnSave(object sender, RoutedEventArgs e)
     {
         CommitFocusedBox();
-        if (_save?.IsDirty != true || !ConfirmRules()) return;
+        if (_save?.IsDirty != true || !ConfirmRules() || !ConfirmExperimental()) return;
         if (SaveGame.IsGameRunning() && MessageBox.Show(this, $"FHM 13 is running. If “{_save.Name}” is open in the game, saving there later will overwrite your edits.\n\nSave to “{_save.Name}” anyway?",
             "The game is running", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         var save = _save;

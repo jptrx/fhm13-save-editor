@@ -204,7 +204,7 @@ public sealed class LeagueRow : Row
         (Name, Abbreviation) = (r.Text("str1") ?? "", r.Text("str2") ?? "");
         Cap = RulesIndex >= 0 ? Math.Max(0, _x.Save.Rules.Get(RulesIndex).Int("1ec")) : 0;
         Teams = _x.TeamLeague.Count(l => l == Index);
-        Edited = _x.Save.Leagues.IsEdited(Index) || (RulesIndex >= 0 && _x.Save.Rules.IsEdited(RulesIndex));
+        Edited = _x.Save.Leagues.IsEdited(Index) || (RulesIndex >= 0 && _x.Save.Rules.IsEdited(RulesIndex)) || LeagueStructure.IsEdited(_x.Save, Index);
         _x.LeagueNames[Index] = Name;
     }
 }

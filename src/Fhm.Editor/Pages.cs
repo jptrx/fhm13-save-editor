@@ -425,8 +425,9 @@ public static class Pages
         return [new FieldPage("Staff member", [.. groups])];
     }
 
-    public static List<FieldPage> League(SaveGame save, LeagueRow row)
+    public static List<FieldPage> League(Lookup x, LeagueRow row, bool experimental)
     {
+        var save = x.Save;
         var r = save.Leagues.Get(row.Index);
         Field Text(string label, string f) => new TextField(label, () => r.Text(f) ?? "", v => { r.SetText(f, v); save.Leagues.Put(row.Index, r); }, 60);
         var groups = new List<FieldGroup> { new("Names", Text("League name", "str1"), Text("Abbreviation", "str2"), Text("Trophy", "str3")) };
@@ -446,11 +447,16 @@ public static class Pages
                 Style("Fights per game", () => rules.Fights, v => rules.Fights = v, 0, 10),
                 new NumberField("Trade frequency", () => rules.Setting("f4"), v => rules.Set("f4", v), 0, 100) { Slider = true },
                 new NumberField("National TV deal", () => rules.Setting("2a8"), v => rules.Set("2a8", v), 0, 999_999_999) { Money = true }));
-        groups.Add(rules.HasCap
-            ? new("Salary cap (USD)",
-                new NumberField("Salary cap", () => rules.Cap, v => rules.Cap = v, rules.SmallestCap, 2_000_000_000) { Money = true },
-                new NumberField("Salary floor", () => rules.Floor, v => rules.Floor = v, 0, 2_000_000_000) { Money = true })
-            : new("Salary cap", new InfoField("", () => "This league has no salary cap.")));
+        List<Field> cap = rules.HasCap
+            ? [new NumberField("Salary cap", () => rules.Cap, v => rules.Cap = v, rules.SmallestCap, 2_000_000_000) { Money = true },
+               new NumberField("Salary floor", () => rules.Floor, v => rules.Floor = v, 0, 2_000_000_000) { Money = true }]
+            : [new InfoField("", () => "This league has no salary cap.")];
+        if (experimental && r.Flag("60c"))
+        {
+            cap.Insert(0, new CheckField("Salary cap in use", () => rules.HasCap, rules.TurnCap) { Hint = "rebuild" });
+            cap.Add(new InfoField("", () => "⚠ Experimental: turning the cap on or off can break your save on any other day than 1 July. A new cap starts from what the most expensive team pays now."));
+        }
+        groups.Add(new(rules.HasCap ? "Salary cap (USD)" : "Salary cap", [.. cap]));
 
         var roster = new List<FieldGroup>
         {
@@ -489,6 +495,7 @@ public static class Pages
                     Number("Shootout rounds", "1c2", 0, 5), Check("Overtime ends with a goal", "1c4"), Check("Games can end in a tie after overtime", "v6"), Number("Fights before a ban", "v9", 0, 30)),
                 new("Playoffs", Number("Skaters in overtime", "1e0", 3, 5), Number("Minutes of overtime", "1e2", 5, 20)),
             ]),
+            .. experimental ? Experimental.Pages(x, row, rules) : [],
         ];
     }
 }

@@ -11,7 +11,7 @@ public partial class App : Application
             MessageBox.Show(x.Exception.Message, "Something went wrong", MessageBoxButton.OK, MessageBoxImage.Error);
             x.Handled = true;
         };
-        // Optional arguments: a saved_games folder and a backup folder to use instead of the usual ones.
-        new MainWindow(e.Args.ElementAtOrDefault(0), e.Args.ElementAtOrDefault(1)).Show();
+        // Optional arguments: a saved_games folder, a backup folder and an options file to use instead of the usual ones.
+        new MainWindow(e.Args.ElementAtOrDefault(0), e.Args.ElementAtOrDefault(1), Options.Load(e.Args.ElementAtOrDefault(2) ?? Options.DefaultPath)).Show();
     }
 }

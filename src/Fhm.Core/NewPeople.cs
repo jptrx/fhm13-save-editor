@@ -164,7 +164,13 @@ public static class NewPeople
         foreach (int a in new[] { save.Teams.Get(team).Int("888"), new Record(save.Teams.Original(team).ToArray(), save.Teams.Schema).Int("888") })
             if (a >= 0 && a < save.Arenas.Count) save.Arenas.Revert(a);
         save.Teams.Revert(team);
-        if (save.Teams.Get(team).Int("824") is >= 0 and var league) LeagueRules.ShareCap(save, league, team);   // an edited cap still counts for the team
+        if (save.Teams.Get(team).Int("824") is >= 0 and var league)
+        {
+            // What was changed in its league still counts for the team.
+            LeagueRules.ShareCap(save, league, team);
+            LeagueStructure.Place(save, league, team);
+            LeagueDraft.SharePicks(save, league, team);
+        }
         foreach (int p in save.Roster.PlayersOf(team).ToList())
         {
             if (!save.Players.IsEdited(p)) continue;

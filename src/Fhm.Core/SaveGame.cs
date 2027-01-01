@@ -19,6 +19,12 @@ public sealed class SaveGame
     /// <summary>Players who retired before the league was saved. It's a big file that few edits need, so it's read when it's first asked for.</summary>
     public DatFile Retired => _retired.Value;
     private readonly Lazy<DatFile> _retired;
+    /// <summary>The drafts and the playoffs of every league. Only the experimental features use them, so they're read when those are.</summary>
+    public DatFile Drafts => _drafts.Value;
+    public DatFile Playoffs => _playoffs.Value;
+    public bool DraftsOpen => _drafts.IsValueCreated;
+    public bool PlayoffsOpen => _playoffs.IsValueCreated;
+    private readonly Lazy<DatFile> _drafts, _playoffs;
     public Family Family => _family.Value;
     private readonly Lazy<Family> _family;
     public Places Places { get; }
@@ -37,7 +43,7 @@ public sealed class SaveGame
 
     private readonly Dictionary<string, (long Length, DateTime Time)> _stamps = [];
 
-    private DatFile[] Files => _retired.IsValueCreated ? [Players, Teams, Staff, Leagues, Rules, Trades, Arenas, Retired] : [Players, Teams, Staff, Leagues, Rules, Trades, Arenas];
+    private IEnumerable<DatFile> Files => new[] { Players, Teams, Staff, Leagues, Rules, Trades, Arenas }.Concat(new[] { _retired, _drafts, _playoffs }.Where(f => f.IsValueCreated).Select(f => f.Value));
     internal const int JulianDay = 1721426;   // day 0 of .NET's calendar, in the days the game counts
     public string Nickname(Record person) => Names[person.Int("20")];
     /// <summary>Sets the nickname of a player or a staff member; an empty one takes it away.</summary>
@@ -71,6 +77,9 @@ public sealed class SaveGame
         string retired = Stamp("retired.dat");
         _retired = new(() => DatFile.Load(retired, Players.Schema.In("retired")));
         _family = new(() => new Family(this));
+        (string drafts, string playoffs) = (Stamp("draft.dat"), Stamp("tournaments.dat"));
+        _drafts = new(() => DatFile.Load(drafts, FileSchema.For("draft")));
+        _playoffs = new(() => DatFile.Load(playoffs, FileSchema.For("tournaments")));
         Names = new NamesFile(Stamp("names.dat"));
         Open("league_event");   // edited when a deadline moves; read here so that an unknown layout is noticed before any edits
         var nations = Open("nations");
